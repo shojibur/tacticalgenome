@@ -13,6 +13,20 @@
 - Keep temporary test profiles and generated artifacts outside the repository; do not add them at
   the project root.
 
+## Product direction
+
+- TacticalGenome's hackathon MVP is genome-first: recurring multi-player tactical sequences,
+  evidence-linked pattern graphs, game-inspired 3D exploration with readable 2D/accessible
+  alternatives, cross-match variation comparison, and at least one real evidence-backed insight.
+- Utility-placement and Operator views may support that core as context, filters, or evidence views;
+  do not let them replace it.
+- Label official hackathon, GRID, and Riot requirements separately from TacticalGenome design
+  choices. Do not present the genome-first direction as an official rule.
+- The root `LICENSE` remains a draft until the project owner explicitly approves the copyright holder
+  and terms.
+
+## Working rules
+
 - Inspect the relevant project context before changing it; keep work inside the explicitly approved
   milestone.
 - Explain consequential architecture choices and prefer the smallest maintainable solution.

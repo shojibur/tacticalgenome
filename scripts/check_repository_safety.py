@@ -24,6 +24,13 @@ DATA_EXTENSIONS = {
 }
 SECRET_FILE_SUFFIXES = {".key", ".p12", ".pem", ".pfx"}
 MAX_SCAN_BYTES = 5 * 1024 * 1024
+DATA_SIGNATURES = (
+    (0, b"\x28\xb5\x2f\xfd"),
+    (0, b"PAR1"),
+    (0, b"SQLite format 3\x00"),
+    (0, b"ARROW1"),
+    (8, b"DUCK"),
+)
 SECRET_PATTERNS = (
     re.compile(
         r"(?i)\b(?:api[_-]?key|client[_-]?secret|access[_-]?token|password|secret[_-]?key)"
@@ -61,10 +68,16 @@ def path_violations(relative_path: str) -> list[str]:
 
 
 def content_has_secret(content: bytes) -> bool:
-    if b"\x00" in content:
-        return False
-    text = content.decode("utf-8", errors="replace")
+    text = content.decode("latin-1").replace("\x00", "")
+    text = re.sub(r"[^\x00-\x7f]", " ", text)
     return any(pattern.search(text) for pattern in SECRET_PATTERNS)
+
+
+def content_has_restricted_data_signature(content: bytes) -> bool:
+    for offset, signature in DATA_SIGNATURES:
+        if content[offset : offset + len(signature)] == signature:
+            return True
+    return content.endswith((b"PAR1", b"ARROW1"))
 
 
 def inspect_files(relative_paths: Iterable[str], root: Path = ROOT) -> list[str]:
@@ -86,6 +99,12 @@ def inspect_files(relative_paths: Iterable[str], root: Path = ROOT) -> list[str]
             continue
         if content_has_secret(content):
             violations.append(f"{relative_path}: potential credential material")
+        path_parts = tuple(relative_path.replace("\\", "/").lower().split("/"))
+        if not is_synthetic_data(path_parts):
+            if content_has_restricted_data_signature(content):
+                violations.append(
+                    f"{relative_path}: restricted analytical data container signature"
+                )
     return violations
 
 

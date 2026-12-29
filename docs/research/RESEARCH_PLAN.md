@@ -15,10 +15,10 @@ and answer:
 1. Is the user an eligible participant, is the Hackathon Period active, and what exact source/version
    and access authorization apply?
 2. Which VALORANT/Game Changers series, tournaments, and dates are actually available and suitable
-   for the Category 1 utility/Operator questions?
-3. Which team/map/player/agent/patch/side, ability, weapon/economy, time, and position fields are
-   documented and present in the chosen sample? What are their units, IDs, event semantics, and
-   missingness?
+   for comparing recurring multi-player tactical sequences across matches?
+3. Which team/map/player/agent/patch/side, round, ability, weapon/economy, time/order, position, and
+   outcome-context fields are documented and present in the chosen sample? What are their units, IDs,
+   event semantics, and missingness? Can multiple players' events be ordered within a round?
 4. Does the ability supplement join correctly to cast events, and which positions are interpolated?
    Do not treat caster position as ability landing position.
 5. What are the authorized users, machines, storage, encryption, retention/deletion, backup/log, and
@@ -27,8 +27,9 @@ and answer:
    allowed separately? Does a derivative contain or allow reconstruction of source data?
 7. Does each AI service's policy permit the intended processing, and are all offered training and
    retention exclusions enabled before any data is shared with it?
-8. Can one small authorized sample support the proposed MVP without inventing fields, locations, or
-   movements? What filters or coaching questions cannot be supported?
+8. Can one small authorized sample support multi-player sequence discovery and cross-match variation
+   comparison without inventing fields, locations, movements, or coordination? Which utility-use or
+   Operator fields are useful supporting context? What coaching questions cannot be supported?
 
 ## Audit method
 
@@ -49,7 +50,7 @@ and answer:
 ## Other research
 
 Review current VALORANT-specific Riot policies and product-registration guidance before public
-release, in addition to the general Riot policy already reviewed. Research coordination algorithms
-only after MVP feasibility is established. Any future result must include a reproducible procedure,
-evidence links, sample coverage, limitations, and human review; no causal claims or guaranteed
-outcomes.
+release, in addition to the general Riot policy already reviewed. Select deterministic sequence and
+graph methods only after S01 establishes field feasibility. Any future result must include a
+reproducible procedure, evidence links, sample coverage, limitations, and human review; no causal
+claims or guaranteed outcomes.

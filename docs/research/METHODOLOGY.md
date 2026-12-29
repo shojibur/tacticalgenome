@@ -9,11 +9,12 @@ scene is synthetic geometry only; no match data or analysis is present.
 ## Planned analytical approach (not yet implemented)
 
 After S00 review and the S01 terms, authorization, and sample audit, the first analytical milestone
-should establish whether the authorized fields support visual utility-use and Operator profiling.
-Public GRID documentation describes a feed schema, but it is not a substitute for validating the
-selected authorized sample. A future canonical, domain-independent event representation must
-preserve provenance to permitted source records. Coordination discovery and graph construction are
-deferred until the Category 1 MVP works and the actual fields/quality justify them.
+should establish whether authorized observed events support recurring multi-player tactical sequence
+discovery, evidence-linked pattern graphs, and comparison of variations across matches. Utility-use
+and Operator fields may provide supporting context. Public GRID documentation describes a feed
+schema, but it is not a substitute for validating the selected authorized sample. A future canonical,
+domain-independent event representation must preserve provenance to permitted source records. No
+sequence algorithm, support threshold, or graph construction method has been selected yet.
 
 Future findings must link to their underlying observed events and disclose match/round counts,
 selection criteria, missingness, uncertainty, temporal scope, and known limitations. Observed events,

@@ -14,10 +14,13 @@ scouting analysis, discoveries, or predictions.**
 - GRID data: no dataset cloned, opened, or processed. Public starter documentation and license were
   reviewed on 2026-12-29; local authorization, sample quality, and handling remain unaudited.
 - Tactical analysis: not implemented.
-- Hackathon product direction: visual Category 1 utility-use and Operator scouting, subject to S01
-  evidence and approval.
-- Deployment or public demo: not configured.
-- MIT license: proposed draft pending project owner approval; see [`LICENSE`](LICENSE).
+- Hackathon product direction (project design choice): genome-first discovery of recurring
+  multi-player tactical sequences, evidence-linked pattern graphs, 3D exploration with a readable 2D
+  path, and cross-match variation comparison. Utility and Operator views are supporting context only.
+  All of this is subject to S01 evidence and approval.
+- Source repository: public on GitHub; deployment or public demo: not configured.
+- MIT license: **draft only, not an effective grant**, pending explicit project owner approval of the
+  copyright holder and terms; see [`LICENSE`](LICENSE).
 - Hackathon policy review and open questions: [`docs/compliance/HACKATHON_RULES.md`](docs/compliance/HACKATHON_RULES.md).
 
 ## Documentation
@@ -69,8 +72,10 @@ uv run --frozen python scripts/check_repository_safety.py
 
 The repository-safety check examines tracked and non-ignored worktree files for restricted data
 paths, common analytical data formats outside the synthetic-data allowlist, private-key files, and
-common credential patterns. CI runs it against tracked files; it is defense in depth, not a
-guarantee or substitute for human review.
+common credential patterns, including inside binary and UTF-16 content. It also flags Zstandard,
+Parquet, SQLite, Arrow, and DuckDB file signatures regardless of extension. CI runs it against
+tracked files and additionally runs a pinned, checksum-verified Gitleaks CLI over the full Git
+history. Both are defense in depth, not a guarantee or substitute for human review.
 
 ## Data and evidence safeguards
 
@@ -126,7 +131,7 @@ is not affiliated with or endorsed by Riot Games or Cloud9.
 ## Hackathon readiness
 
 This foundation is not a submission-ready scouting product. The required future evidence-backed
-scouting insight, licensed-data audit, accessible working demo, public source repository, owner
-license approval, methodology review, and short public demonstration video remain outstanding.
+scouting insight, licensed-data audit, accessible working demo, owner license approval,
+methodology review, and short public demonstration video remain outstanding.
 See [`docs/compliance/HACKATHON_RULES.md`](docs/compliance/HACKATHON_RULES.md) for verified source
 requirements and status.

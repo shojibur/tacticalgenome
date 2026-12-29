@@ -22,5 +22,15 @@
   sharing GRID data with AI tools until the setting and service terms are confirmed.
 - **Measured impact:** No time-saved or productivity metric was measured.
 
+## 2026-12-29 corrective S00 review
+
+- **Tool used:** Junie corrected the documented product direction to genome-first, fixed the
+  repository-safety scanner's binary-content gap after first writing failing regression tests, added a
+  pinned Gitleaks CI job, read the existing GitHub Actions results, and updated the S00 verification
+  record.
+- **Data handling:** No GRID data was downloaded, opened, or processed.
+- **Not done:** No manual browser testing was performed in this session.
+- **Measured impact:** No time-saved or productivity metric was measured.
+
 This is a work-in-progress workflow note, not a bonus-prize submission or a claim that the project
 meets the hackathon's evidence-backed scouting criteria.

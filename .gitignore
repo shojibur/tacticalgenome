@@ -22,6 +22,9 @@ __pycache__/
 .ruff_cache/
 .vite/
 
+# Local browser test profiles (temporary; never commit)
+.s00-chrome-*/
+
 # Restricted or licensed datasets; keep raw and derived match data local.
 stl-hackathon-2026-grid-starter/
 /data/raw/
