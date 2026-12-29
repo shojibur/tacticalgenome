@@ -1,0 +1,55 @@
+# Research Plan
+
+## S00 boundary
+
+S00 did not access GRID match data, inspect a local sample, or make tactical claims. Public GRID
+starter documentation and its license were reviewed on 2026-12-29; that source documentation is
+summarized in the [data policy](../compliance/DATA_POLICY.md) and [S01 plan](../milestones/S01.md).
+No data was downloaded or added to this repository.
+
+## S01 dataset audit questions
+
+After S00 human review and explicit S01 approval, verify the current license and authorized inventory
+and answer:
+
+1. Is the user an eligible participant, is the Hackathon Period active, and what exact source/version
+   and access authorization apply?
+2. Which VALORANT/Game Changers series, tournaments, and dates are actually available and suitable
+   for the Category 1 utility/Operator questions?
+3. Which team/map/player/agent/patch/side, ability, weapon/economy, time, and position fields are
+   documented and present in the chosen sample? What are their units, IDs, event semantics, and
+   missingness?
+4. Does the ability supplement join correctly to cast events, and which positions are interpolated?
+   Do not treat caster position as ability landing position.
+5. What are the authorized users, machines, storage, encryption, retention/deletion, backup/log, and
+   output/publication requirements?
+6. Are local analysis, aggregation, charts, judge/demo use, video, public hosting, and redistribution
+   allowed separately? Does a derivative contain or allow reconstruction of source data?
+7. Does each AI service's policy permit the intended processing, and are all offered training and
+   retention exclusions enabled before any data is shared with it?
+8. Can one small authorized sample support the proposed MVP without inventing fields, locations, or
+   movements? What filters or coaching questions cannot be supported?
+
+## Audit method
+
+- Use the published GRID README and agent/license documents as a reference, then verify the exact
+  authorized local inventory and one sample after approval. Start with the index/metadata; do not
+  list, glob, or decompress the corpus to discover matches.
+- Keep the data clone outside this repository, use `STL_DATA_DIR`, and stream only a small approved
+  sample. Do not create persistent decompressed copies or send GRID content to an AI tool until its
+  terms and required privacy settings are verified.
+- Record source owner, license version/date, allowed purpose, eligible users, approved storage,
+  retention/deletion, output permissions, and unresolved questions. Keep restricted contract and
+  payload content private.
+- Label observed, inferred, interpolated, and synthetic material separately; do not infer absent data
+  is zero or invent landing locations or movement.
+- Request written clarification and stop before ingestion if any right or handling requirement is
+  unclear. A human reviewer must approve the audit and handling plan before later implementation.
+
+## Other research
+
+Review current VALORANT-specific Riot policies and product-registration guidance before public
+release, in addition to the general Riot policy already reviewed. Research coordination algorithms
+only after MVP feasibility is established. Any future result must include a reproducible procedure,
+evidence links, sample coverage, limitations, and human review; no causal claims or guaranteed
+outcomes.

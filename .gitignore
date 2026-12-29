@@ -1,0 +1,37 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Runtime and build output
+.DS_Store
+*.log
+coverage/
+dist/
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.vite/
+
+# Restricted or licensed datasets; keep raw and derived match data local.
+stl-hackathon-2026-grid-starter/
+/data/raw/
+/data/processed/
+*.parquet
+*.sqlite
+*.duckdb
+*.zst
+*.feather
+*.arrow
+*.csv
+*.jsonl
+*.ndjson
