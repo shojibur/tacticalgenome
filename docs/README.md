@@ -27,6 +27,8 @@ methodology, compliance notes, and workflow records live under `docs/`.
 - [Genome feasibility](research/GENOME_FEASIBILITY.md) — A–G capability assessment for the MVP.
 - [Pattern discovery design](research/PATTERN_DISCOVERY_DESIGN.md) — proposed, not implemented,
   multi-player sequence methodology.
+- [S01B local validation](research/S01B_LOCAL_VALIDATION.md) — owner-run local audit/probe procedure,
+  shareable outputs, results template, and decision rule.
 - [Hackathon requirements](compliance/HACKATHON_RULES.md) — checked sources, requirements, and
   remaining gates.
 - [Data policy](compliance/DATA_POLICY.md) — handling and redistribution safeguards.

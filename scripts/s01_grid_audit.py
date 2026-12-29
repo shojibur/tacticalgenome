@@ -1,26 +1,43 @@
-"""Owner-run, aggregate-only checks for a locally authorized GRID sample."""
+"""Owner-run, aggregate-only checks for a locally authorized GRID sample.
+
+Run from the repository root:
+``uv run --frozen --extra analytics python -m scripts.s01_grid_audit``.
+"""
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
-import math
 import os
-import re
 import sys
-from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
-from datetime import UTC, datetime
-from importlib import import_module
-from pathlib import Path
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from datetime import datetime
 from statistics import median
-from typing import IO, cast
+from typing import cast
 
-JsonObject = Mapping[str, object]
-_SERIES_ID = re.compile(r"[0-9]+\Z")
-_MAX_SERIES_PER_RUN = 5
+from scripts.s01_grid_replay import (
+    ROUND_ELIGIBLE,
+    EligibilityReport,
+    FeedReplay,
+    FeedReplayBuilder,
+    JsonObject,
+    SeriesMetadata,
+    as_object,
+    as_sequence,
+    csv_records,
+    eligible_casts,
+    feed_path,
+    jsonl_zst_records,
+    load_series_metadata_from_root,
+    parse_timestamp,
+    quantiles,
+    resolve_data_root,
+    round_map,
+    supplement_path,
+    validate_selection,
+)
+
 _QUALITY_VALUES = {"ok", "gap_exceeded", "missing_after", "missing_before", "missing_both"}
 _SLOT_VALUES = {"ABILITY_1", "ABILITY_2", "GRENADE", "ULTIMATE"}
 _SCHEMA_KEYS = {
@@ -85,16 +102,9 @@ _ROUND_LIVE_START_EVENT_TYPES = {"round-ended-freezetime"}
 _ROUND_END_EVENT_TYPES = {"game-ended-round", "team-won-round"}
 
 
-def _object(value: object) -> JsonObject | None:
-    if isinstance(value, Mapping):
-        return cast(JsonObject, value)
-    return None
-
-
-def _sequence(value: object) -> Sequence[object] | None:
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
-        return value
-    return None
+_object = as_object
+_sequence = as_sequence
+_timestamp = parse_timestamp
 
 
 def _collect_key_paths(value: object, prefix: str = "", depth: int = 0) -> set[str]:
@@ -123,32 +133,6 @@ def _event_type(event: JsonObject) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _timestamp(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
-
-
-def _actor_id(event: JsonObject) -> str | None:
-    actor = _object(event.get("actor"))
-    if actor is None:
-        return None
-    for candidate in (actor.get("id"), _object(actor.get("state"))):
-        if isinstance(candidate, str):
-            return candidate
-        if isinstance(candidate, Mapping):
-            nested_id = candidate.get("id")
-            if isinstance(nested_id, str):
-                return nested_id
-    return None
-
-
 def _round_boundary(event_type: str) -> str | None:
     if event_type in _ROUND_START_EVENT_TYPES:
         return "round_start"
@@ -157,14 +141,6 @@ def _round_boundary(event_type: str) -> str | None:
     if event_type in _ROUND_END_EVENT_TYPES:
         return "end"
     return None
-
-
-def _quantile(values: Sequence[float], probability: float) -> float | None:
-    if not values:
-        return None
-    ordered = sorted(values)
-    index = max(0, math.ceil(probability * len(ordered)) - 1)
-    return round(ordered[index], 3)
 
 
 def _validity(series_state: object) -> bool | None:
@@ -182,6 +158,7 @@ def _validity(series_state: object) -> bool | None:
 
 def _audit_feed(
     envelopes: Iterator[object] | Sequence[object],
+    builder: FeedReplayBuilder | None = None,
 ) -> tuple[dict[str, object], dict[str, str]]:
     event_type_counts: Counter[str] = Counter()
     envelope_key_paths: set[str] = set()
@@ -189,7 +166,6 @@ def _audit_feed(
     ability_event_key_paths: set[str] = set()
     round_event_key_paths: set[str] = set()
     ability_event_times: dict[str, str] = {}
-    inter_actor_gaps: list[float] = []
 
     envelope_count = 0
     malformed_envelope_count = 0
@@ -216,7 +192,6 @@ def _audit_feed(
     previous_sequence: int | None = None
     previous_timestamp: datetime | None = None
     round_active = False
-    previous_ability: tuple[str, datetime] | None = None
 
     for raw_envelope in envelopes:
         envelope_count += 1
@@ -224,6 +199,8 @@ def _audit_feed(
         if envelope is None:
             malformed_envelope_count += 1
             continue
+        if builder is not None:
+            builder.add_envelope(envelope)
         envelope_key_paths.update(_collect_key_paths(envelope))
 
         raw_events = _sequence(envelope.get("events"))
@@ -246,7 +223,6 @@ def _audit_feed(
             previous_sequence = None
             previous_timestamp = None
             round_active = False
-            previous_ability = None
         elif session_count == 0:
             session_count = 1
 
@@ -299,22 +275,8 @@ def _audit_feed(
                 event_id = event.get("id")
                 if isinstance(event_id, str) and isinstance(occurred_at, str):
                     ability_event_times[event_id] = occurred_at
-                actor_id = _actor_id(event)
                 if round_active:
                     ability_events_after_freeze_end_marker += 1
-                    if (
-                        actor_id is not None
-                        and current_timestamp is not None
-                        and previous_ability is not None
-                        and actor_id != previous_ability[0]
-                    ):
-                        gap = (current_timestamp - previous_ability[1]).total_seconds()
-                        if gap >= 0:
-                            inter_actor_gaps.append(gap)
-                if actor_id is not None and current_timestamp is not None and round_active:
-                    previous_ability = (actor_id, current_timestamp)
-                elif round_active:
-                    previous_ability = None
 
             boundary = _round_boundary(current_type)
             if "round" in parts:
@@ -323,15 +285,12 @@ def _audit_feed(
             if boundary == "round_start":
                 round_start_marker_event_count += 1
                 round_active = False
-                previous_ability = None
             elif boundary == "live_start":
                 round_live_start_marker_event_count += 1
                 round_active = True
-                previous_ability = None
             elif boundary == "end":
                 round_end_marker_event_count += 1
                 round_active = False
-                previous_ability = None
 
     result: dict[str, object] = {
         "envelope_count": envelope_count,
@@ -360,11 +319,6 @@ def _audit_feed(
         "round_live_start_marker_event_count": round_live_start_marker_event_count,
         "round_end_marker_event_count": round_end_marker_event_count,
         "ability_events_after_freeze_end_marker": ability_events_after_freeze_end_marker,
-        "inter_actor_gap_seconds": {
-            "count": len(inter_actor_gaps),
-            "p50": median(inter_actor_gaps) if inter_actor_gaps else None,
-            "p90": _quantile(inter_actor_gaps, 0.9),
-        },
         "series_state_key_paths": sorted(series_state_key_paths),
         "ability_event_key_paths": sorted(ability_event_key_paths),
         "round_event_key_paths": sorted(round_event_key_paths),
@@ -379,9 +333,19 @@ def audit_feed(envelopes: Iterator[object] | Sequence[object]) -> dict[str, obje
 
 
 def audit_supplement(
-    rows: Iterator[object] | Sequence[object], feed_event_times: Mapping[str, str]
+    rows: Iterator[object] | Sequence[object],
+    feed_event_times: Mapping[str, str],
+    eligible_event_ids: Iterable[str] | None = None,
+    feed_actor_ids: Mapping[str, str] | None = None,
 ) -> dict[str, object]:
-    """Summarize supplement joins, timestamps, quality, slot, and frame intervals."""
+    """Summarize supplement joins, unique coverage, timestamps, quality, slots, and frames."""
+    in_grid_event_ids: set[str] = set()
+    duplicate_in_grid_event_id_rows = 0
+    ability_by_event: dict[str, str | None] = {}
+    conflicting_ability_event_ids: set[str] = set()
+    in_grid_ability_missing_count = 0
+    player_id_match_count = 0
+    player_id_mismatch_count = 0
     row_count = 0
     in_grid_true_count = 0
     in_grid_false_count = 0
@@ -412,6 +376,22 @@ def audit_supplement(
             in_grid_other_count += 1
 
         event_id = row.get("grid_event_id")
+        if isinstance(event_id, str) and in_grid is True:
+            if event_id in in_grid_event_ids:
+                duplicate_in_grid_event_id_rows += 1
+            in_grid_event_ids.add(event_id)
+            ability = row.get("ability")
+            ability_text = ability if isinstance(ability, str) and ability else None
+            if ability_text is None:
+                in_grid_ability_missing_count += 1
+            if event_id in ability_by_event and ability_by_event[event_id] != ability_text:
+                conflicting_ability_event_ids.add(event_id)
+            ability_by_event.setdefault(event_id, ability_text)
+            if feed_actor_ids is not None and event_id in feed_actor_ids:
+                if row.get("player_id") == feed_actor_ids[event_id]:
+                    player_id_match_count += 1
+                else:
+                    player_id_mismatch_count += 1
         if not isinstance(event_id, str):
             grid_event_id_missing_count += 1
         elif event_id in feed_event_times:
@@ -455,7 +435,41 @@ def audit_supplement(
                     frame_intervals.append(interval)
 
     interval_median = median(frame_intervals) if frame_intervals else None
+    unique_joined = in_grid_event_ids.intersection(feed_event_times)
+    eligible_ids = set(eligible_event_ids) if eligible_event_ids is not None else None
+    eligible_joined = (
+        len(eligible_ids.intersection(in_grid_event_ids)) if eligible_ids is not None else None
+    )
+    eligible_tokenized = (
+        sum(
+            1
+            for event_id in eligible_ids
+            if ability_by_event.get(event_id) is not None
+            and event_id not in conflicting_ability_event_ids
+        )
+        if eligible_ids is not None
+        else None
+    )
     return {
+        "unique_join": {
+            "feed_unique_ability_event_count": len(feed_event_times),
+            "supplement_unique_in_grid_event_id_count": len(in_grid_event_ids),
+            "duplicate_in_grid_event_id_row_count": duplicate_in_grid_event_id_rows,
+            "unique_joined_event_count": len(unique_joined),
+            "feed_event_coverage": _ratio(len(unique_joined), len(feed_event_times)),
+            "eligible_cast_count": len(eligible_ids) if eligible_ids is not None else None,
+            "eligible_cast_joined_count": eligible_joined,
+            "eligible_cast_coverage": (
+                _ratio(eligible_joined, len(eligible_ids))
+                if eligible_ids is not None and eligible_joined is not None
+                else None
+            ),
+            "eligible_cast_with_ability_id_count": eligible_tokenized,
+            "in_grid_ability_missing_row_count": in_grid_ability_missing_count,
+            "conflicting_ability_event_id_count": len(conflicting_ability_event_ids),
+            "player_id_match_count": player_id_match_count,
+            "player_id_mismatch_count": player_id_mismatch_count,
+        },
         "row_count": row_count,
         "in_grid_true_count": in_grid_true_count,
         "in_grid_false_count": in_grid_false_count,
@@ -534,36 +548,164 @@ def audit_game_metadata(rows: Iterable[object], series_id: str) -> dict[str, obj
     }
 
 
-def ensure_data_root_is_external(data_root: Path, repository_root: Path) -> Path:
-    """Resolve the data root and reject any location inside the project repository."""
-    resolved_root = data_root.expanduser().resolve()
-    resolved_repository = repository_root.expanduser().resolve()
-    if resolved_root == resolved_repository or resolved_repository in resolved_root.parents:
-        raise ValueError("GRID data must be outside the project repository")
-    return resolved_root
+def _ratio(numerator: int, denominator: int) -> float | None:
+    return round(numerator / denominator, 4) if denominator else None
 
 
-@contextmanager
-def open_jsonl_zst(path: Path) -> Iterator[IO[str]]:
-    """Open a zstd JSONL input; dependency is loaded only for the owner-run command."""
-    try:
-        zstandard = import_module("zstandard")
-    except ImportError as error:
-        raise RuntimeError("install the optional analytics extra to read zstd files") from error
-    open_compressed = cast(Callable[..., IO[str]], zstandard.open)
-    with open_compressed(path, mode="rt", encoding="utf-8") as stream:
-        yield stream
+Context = tuple[str, str | None, str]
 
 
-def _records(path: Path) -> Iterator[object]:
-    with open_jsonl_zst(path) as stream:
-        for line in stream:
-            yield json.loads(line)
+def summarize_replay(
+    replay: FeedReplay, metadata: SeriesMetadata, report: EligibilityReport
+) -> tuple[dict[str, object], list[Context]]:
+    """Summarize game/round/actor/side resolution and same-team timing without identifiers."""
+    games_by_validity: Counter[str] = Counter()
+    for session, game_id in replay.game_ids:
+        if (session, game_id) in replay.rolled_back_games:
+            games_by_validity["rolled_back"] += 1
+            continue
+        validity = metadata.game_valid.get((str(session), game_id))
+        games_by_validity[{True: "valid", False: "invalid", None: "unknown"}[validity]] += 1
+
+    rounds_by_game: defaultdict[tuple[int, str | None], list[int]] = defaultdict(list)
+    for index, record in enumerate(replay.rounds):
+        rounds_by_game[(record.session, record.game_id)].append(index)
+    side_switch_rounds = 0
+    games_with_side_switch = 0
+    for indexes in rounds_by_game.values():
+        switches = sum(
+            1
+            for before, after in zip(indexes, indexes[1:], strict=False)
+            if replay.rounds[before].sides
+            and replay.rounds[after].sides
+            and replay.rounds[before].sides != replay.rounds[after].sides
+        )
+        side_switch_rounds += switches
+        games_with_side_switch += 1 if switches else 0
+
+    casts_by_round: defaultdict[int, list[tuple[float, str, str]]] = defaultdict(list)
+    for cast_item in report.casts:
+        casts_by_round[cast_item.round_index].append(
+            (cast_item.offset_seconds, cast_item.team_id, cast_item.player_id)
+        )
+    same_team_distinct: list[float] = []
+    same_team_same_player: list[float] = []
+    cross_team: list[float] = []
+    for items in casts_by_round.values():
+        items.sort()
+        for (time_a, team_a, _), (time_b, team_b, _) in zip(items, items[1:], strict=False):
+            if team_a != team_b:
+                cross_team.append(time_b - time_a)
+        by_team: defaultdict[str, list[tuple[float, str]]] = defaultdict(list)
+        for offset, team_id, player_id in items:
+            by_team[team_id].append((offset, player_id))
+        for team_items in by_team.values():
+            for (time_a, player_a), (time_b, player_b) in zip(
+                team_items, team_items[1:], strict=False
+            ):
+                target = same_team_distinct if player_a != player_b else same_team_same_player
+                target.append(time_b - time_a)
+
+    contexts: list[Context] = []
+    eligible_rounds = 0
+    for index, status in enumerate(report.round_statuses):
+        if status != ROUND_ELIGIBLE:
+            continue
+        eligible_rounds += 1
+        record = replay.rounds[index]
+        map_name = round_map(record, replay, metadata)
+        for team_id, side in record.sides.items():
+            contexts.append((team_id, map_name, side))
+
+    phase_counts = Counter(cast_record.phase for cast_record in replay.casts)
+    distinct_within_4s = sum(1 for gap in same_team_distinct if gap <= 4.0)
+    summary: dict[str, object] = {
+        "games": {
+            "started_game_count": len(replay.game_ids),
+            "by_status": dict(sorted(games_by_validity.items())),
+            "games_with_multiple_state_map_names": sum(
+                1 for names in replay.game_map_names.values() if len(names) > 1
+            ),
+            "metadata_games_csv_present": metadata.games_available,
+            "metadata_rosters_csv_present": metadata.rosters_available,
+        },
+        "rounds": {
+            "round_count": len(replay.rounds),
+            "eligible_round_count": eligible_rounds,
+            "status_counts": dict(sorted(Counter(report.round_statuses).items())),
+            "rounds_with_side_change_within_round": sum(
+                1 for record in replay.rounds if record.side_changes_within_round
+            ),
+            "round_transitions_with_side_switch": side_switch_rounds,
+            "games_with_side_switch": games_with_side_switch,
+            "live_start_without_round_count": replay.live_start_without_round_count,
+            "round_marker_without_round_count": replay.round_marker_without_round_count,
+        },
+        "ability_casts": {
+            "total": len(replay.casts),
+            "phase_counts": dict(sorted(phase_counts.items())),
+            "eligible_active_play_count": len(report.casts),
+            "exclusion_counts": dict(sorted(report.exclusions.items())),
+        },
+        "actor_team_resolution": dict(sorted(report.team_resolution.items())),
+        "timing_seconds": {
+            "same_team_distinct_player_adjacent": quantiles(same_team_distinct),
+            "same_team_distinct_player_adjacent_within_4s_share": _ratio(
+                distinct_within_4s, len(same_team_distinct)
+            ),
+            "same_team_same_player_adjacent": quantiles(same_team_same_player),
+            "cross_team_adjacent": quantiles(cross_team),
+        },
+        "integrity": {
+            "session_count": replay.session_count,
+            "duplicate_event_id_count": replay.duplicate_event_id_count,
+            "duplicate_envelope_id_count": replay.duplicate_envelope_id_count,
+            "rolled_back_game_count": len(replay.rolled_back_games),
+            "rollback_matched_by_type": dict(sorted(replay.rollback_matched.items())),
+            "rollback_unmatched_by_type": dict(sorted(replay.rollback_unmatched.items())),
+            "rollback_untracked_by_type": dict(sorted(replay.rollback_untracked.items())),
+        },
+    }
+    return summary, contexts
 
 
-def _csv_records(path: Path) -> Iterator[object]:
-    with path.open(newline="", encoding="utf-8") as stream:
-        yield from csv.DictReader(stream)
+def summarize_comparability(
+    series_contexts: Sequence[Sequence[Context]], series_patches: Sequence[set[str]]
+) -> dict[str, object]:
+    """Count comparable team/map/side coverage across selected series without labels."""
+    team_series: defaultdict[str, set[int]] = defaultdict(set)
+    pair_series: defaultdict[tuple[str, str], set[int]] = defaultdict(set)
+    triple_series: defaultdict[tuple[str, str, str], set[int]] = defaultdict(set)
+    pair_rounds: Counter[tuple[str, str]] = Counter()
+    contexts_without_map = 0
+    for index, contexts in enumerate(series_contexts):
+        for team_id, map_name, side in contexts:
+            team_series[team_id].add(index)
+            if map_name is None:
+                contexts_without_map += 1
+                continue
+            pair_series[(team_id, map_name)].add(index)
+            triple_series[(team_id, map_name, side)].add(index)
+            pair_rounds[(team_id, map_name)] += 1
+    multi_pairs = [pair for pair, members in pair_series.items() if len(members) >= 2]
+    patches = set().union(*series_patches) if series_patches else set()
+    return {
+        "series_with_eligible_rounds": sum(1 for contexts in series_contexts if contexts),
+        "teams_in_multiple_series": sum(1 for members in team_series.values() if len(members) > 1),
+        "team_map_pairs_in_multiple_series": len(multi_pairs),
+        "team_map_side_triples_in_multiple_series": sum(
+            1 for members in triple_series.values() if len(members) > 1
+        ),
+        "max_series_for_one_team_map_pair": max(
+            (len(members) for members in pair_series.values()), default=0
+        ),
+        "eligible_team_rounds_in_multi_series_team_map_pairs": sum(
+            pair_rounds[pair] for pair in multi_pairs
+        ),
+        "eligible_team_round_contexts_without_map": contexts_without_map,
+        "distinct_map_count": len({pair[1] for pair in pair_series}),
+        "distinct_patch_count": len(patches),
+    }
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -600,56 +742,60 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _run(series_ids: Sequence[str], data_dir: str | None, authorized: bool) -> dict[str, object]:
-    if not authorized:
-        raise ValueError("explicit authorization confirmation is required")
-    if not series_ids or len(series_ids) > _MAX_SERIES_PER_RUN:
-        raise ValueError("select between one and five VALORANT series for a small local audit")
-    if len(set(series_ids)) != len(series_ids) or any(
-        _SERIES_ID.fullmatch(value) is None for value in series_ids
-    ):
-        raise ValueError("series selections must be unique numeric IDs")
-
-    repository_root = Path(__file__).resolve().parents[1]
-    requested_root = (
-        Path(data_dir) if data_dir else repository_root.parent / "stl-hackathon-2026-grid-starter"
-    )
-    if not requested_root.is_absolute():
-        requested_root = repository_root / requested_root
-    data_root = ensure_data_root_is_external(requested_root, repository_root)
-    if not data_root.is_dir():
-        raise ValueError("the selected external GRID data directory is unavailable")
+    validate_selection(series_ids, authorized)
+    data_root = resolve_data_root(data_dir)
 
     series_results: list[dict[str, object]] = []
+    series_contexts: list[list[Context]] = []
+    series_patches: list[set[str]] = []
     for ordinal, series_id in enumerate(series_ids, start=1):
-        feed_path = data_root / "val" / f"events_{series_id}_grid.jsonl.zst"
-        if not feed_path.is_file():
-            raise ValueError("a selected VALORANT feed is unavailable")
-        feed_result, feed_event_times = _audit_feed(_records(feed_path))
+        builder = FeedReplayBuilder()
+        feed_result, feed_event_times = _audit_feed(
+            jsonl_zst_records(feed_path(data_root, series_id)), builder
+        )
+        replay = builder.finish()
+        metadata = load_series_metadata_from_root(data_root, series_id)
+        report = eligible_casts(replay, metadata)
+        replay_result, contexts = summarize_replay(replay, metadata, report)
+        series_contexts.append(contexts)
+        series_patches.append(set(metadata.game_patch.values()))
 
-        supplement_path = data_root / "val-ability-supplements" / f"{series_id}.jsonl.zst"
-        if supplement_path.is_file():
-            supplement_result = audit_supplement(_records(supplement_path), feed_event_times)
+        feed_actor_ids = {
+            cast_record.event_id: cast_record.actor_id
+            for cast_record in replay.casts
+            if cast_record.event_id is not None and cast_record.actor_id is not None
+        }
+        supplement_file = supplement_path(data_root, series_id)
+        if supplement_file is not None:
+            supplement_result = audit_supplement(
+                jsonl_zst_records(supplement_file),
+                feed_event_times,
+                eligible_event_ids=[item.event_id for item in report.casts],
+                feed_actor_ids=feed_actor_ids,
+            )
         else:
             supplement_result = {"status": "not_present"}
         games_metadata_path = data_root / "meta" / "games.csv"
         if games_metadata_path.is_file():
-            metadata_result = audit_game_metadata(_csv_records(games_metadata_path), series_id)
+            metadata_result = audit_game_metadata(csv_records(games_metadata_path), series_id)
         else:
             metadata_result = {"status": "not_present"}
         series_results.append(
             {
                 "selection_ordinal": ordinal,
                 "feed": feed_result,
+                "replay": replay_result,
                 "games_metadata": metadata_result,
                 "supplement": supplement_result,
             }
         )
 
     return {
-        "audit": "S01 local aggregate GRID audit",
+        "audit": "S01B local aggregate GRID audit",
         "authorization": "owner_attested_for_this_local_run",
         "series_count": len(series_results),
         "series": series_results,
+        "comparability": summarize_comparability(series_contexts, series_patches),
         "sharing_notice": (
             "No series IDs, names, event IDs, player IDs, or payload values are emitted. "
             "Review aggregate output against current license and AI privacy terms before sharing."

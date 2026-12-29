@@ -53,5 +53,16 @@
   were produced.
 - **Measured impact:** No time-saved or productivity metric was measured.
 
+## 2026-12-29 S01B local-validation preparation
+
+- **Tool used:** Junie recorded the owner's authorization answers, extended the audit helper
+  (same-team timing, round/side/phase replay, rollbacks, duplicate IDs, unique supplement joins,
+  team resolution, comparability), and wrote a metadata-only sample selector and an exploratory
+  sequence probe, all with synthetic-only regression tests.
+- **Data handling:** Junie AI privacy settings are unverified, so no GRID file or script output was
+  given to Junie; the owner runs the scripts outside the AI session.
+- **Not done:** No local run, coverage result, recurring pattern, or insight exists yet.
+- **Measured impact:** No time-saved or productivity metric was measured.
+
 This is a work-in-progress workflow note, not a bonus-prize submission or a claim that the project
 meets the hackathon's evidence-backed scouting criteria.

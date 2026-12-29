@@ -11,9 +11,8 @@ from scripts.s01_grid_audit import (
     audit_feed,
     audit_game_metadata,
     audit_supplement,
-    ensure_data_root_is_external,
-    open_jsonl_zst,
 )
+from scripts.s01_grid_replay import ensure_data_root_is_external, open_jsonl_zst
 
 
 def _envelope(
@@ -43,7 +42,7 @@ def _event(event_id: str, event_type: str, actor_id: str | None = None) -> dict[
     return event
 
 
-def test_audit_feed_counts_order_rollbacks_rounds_and_inter_actor_gaps() -> None:
+def test_audit_feed_counts_order_rollbacks_and_round_markers() -> None:
     envelopes = [
         _envelope(1, "2026-01-01T00:00:00.000Z", _event("feed-1", "grid-started-feed")),
         _envelope(
@@ -82,7 +81,7 @@ def test_audit_feed_counts_order_rollbacks_rounds_and_inter_actor_gaps() -> None
     assert result["round_event_count"] == 3
     assert result["round_live_start_marker_event_count"] == 1
     assert result["ability_events_after_freeze_end_marker"] == 2
-    assert result["inter_actor_gap_seconds"] == {"count": 1, "p50": 0.5, "p90": 0.5}
+    assert "inter_actor_gap_seconds" not in result
 
 
 def test_freezetime_markers_do_not_define_round_boundaries() -> None:

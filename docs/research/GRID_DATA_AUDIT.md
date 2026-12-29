@@ -83,7 +83,9 @@ safe to commit in the starter README; do not extend that to raw records or recon
 
 ### Other compliance blockers
 
-- The owner's hackathon eligibility and local data authorization have not been established.
+- On 2026-12-29 the owner stated hackathon registration/eligibility, GRID license acceptance, and
+  authorized local access, and approved the sibling external clone for storage. This is an owner
+  attestation recorded in [S01B Local Validation](S01B_LOCAL_VALIDATION.md); Junie did not verify it.
 - Written permission for a public demo or continued public availability of derived outputs has not
   been established.
 - Riot's general developer policy was reviewed previously; this S01 desk audit does not resolve the
@@ -107,18 +109,16 @@ game/map/team/session-validity counts, and filtered schema key paths. It does no
 names, event IDs, player IDs, map names, team names, or payload values. It cannot establish
 authorization; `--confirm-authorized` is only the owner's explicit local attestation.
 
-Example, to be run by the owner only after confirming authorization:
-
-```bash
-STL_DATA_DIR="/absolute/path/to/external/stl-hackathon-2026-grid-starter" \
-  uv run --frozen --extra analytics python scripts/s01_grid_audit.py \
-  --series SERIES_ID --confirm-authorized
-```
+S01B extended the helper with same-team timing, round/side/phase replay, rollback and duplicate-ID
+handling, unique supplement joins, actor/team resolution, and cross-series comparability, and added
+a metadata-only sample selector and an exploratory genome probe. The owner-run procedure and exact
+commands are in [S01B Local Validation](S01B_LOCAL_VALIDATION.md); run scripts as modules from the
+repository root (for example `python -m scripts.s01_grid_audit`).
 
 The data root must resolve outside the project repository. Review the aggregate output locally and
 keep it out of Junie/other AI services until their exact privacy settings are verified. The helper is
-not a production ingestion pipeline, does not select representative matches, and does not infer that
-close timestamps mean intentional coordination.
+not a production ingestion pipeline; sample selection is a separate metadata-only helper whose output
+stays local. Neither infers that close timestamps mean intentional coordination.
 
 ## Local audit status and next gate
 
@@ -126,9 +126,9 @@ close timestamps mean intentional coordination.
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Current public rules, GRID starter README, agent instructions, and GRID license reviewed | Source-reviewed 2026-12-29                                                  |
 | Judging end compared with GRID license period                                            | Source-reviewed; use through judging is permitted for eligible participants |
-| Owner eligibility and local authorization                                                | **Unverified; owner confirmation required**                                 |
+| Owner eligibility and local authorization                                                | Owner-attested 2026-12-29 (not independently verified)                      |
 | Junie/AI account settings and retention opt-outs                                         | **Unverified; no GRID input permitted**                                     |
-| Local series/team/map/round inventory                                                    | **Not inspected**                                                           |
+| Local series/team/map/round inventory                                                    | **Not inspected**; owner-run S01B procedure prepared                        |
 | Event ordering, invalid sessions, field availability                                     | **Not locally verified**                                                    |
 | Ability supplement join and frame quality                                                | **Not locally verified**                                                    |
 | Real recurring sequence or coaching insight                                              | **None observed or claimed**                                                |
