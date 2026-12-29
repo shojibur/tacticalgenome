@@ -1,9 +1,10 @@
 # S01B — Local GRID Feasibility Validation
 
-**Prepared:** 2026-12-29  
-**Status:** Owner-run scripts prepared and tested on synthetic fixtures only. **No local GRID data has
-been run, opened, or seen by Junie.** The decision remains **CONDITIONAL GO** until the owner runs
-the procedure below and a human reviews the shareable aggregate results.
+**Prepared:** 2026-12-29; one-command runner updated 2026-12-30.
+
+**Status:** The owner-approved thresholds are implemented in a single runner and tested with
+synthetic fixtures. **No real GRID data has been run, opened, or seen by Junie.** Current feasibility
+remains **CONDITIONAL GO** until the owner runs the command locally and reviews the results.
 
 ## Owner authorization record
 
@@ -23,16 +24,19 @@ all detailed output outside the repository.
 
 ## Scripts
 
-All scripts are disposable feasibility aids, not the S02 ingestion pipeline or discovery engine. They
-stream `.zst` files without writing decompressed copies, make no network requests, and refuse data
-or output paths inside the repository.
+The audit and probe are disposable feasibility aids, not the S02 ingestion pipeline or discovery
+engine. They stream `.zst` files without writing decompressed copies. The one-command runner makes a
+network request only when `--clone` is explicitly supplied and the external clone is absent; sparse
+checkout includes only the metadata indexes and selected series files. Data and output paths inside
+the repository are refused.
 
-| Script                         | Reads                                     | Output                                                                      |
-| ------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------- |
-| `scripts/s01_select_sample.py` | `val/series.csv`, `meta/games.csv` only   | **LOCAL ONLY** ranked candidates with series IDs, team names, maps, patches |
-| `scripts/s01_grid_audit.py`    | Selected feeds, supplements, `meta/` CSVs | Counts-only JSON; no IDs, names, maps, or tokens                            |
-| `scripts/s01_genome_probe.py`  | Selected feeds, supplements, `meta/` CSVs | Counts-only JSON; optional **LOCAL ONLY** detail file outside the repo      |
-| `scripts/s01_grid_replay.py`   | Shared replay logic (not run directly)    | —                                                                           |
+| Script                         | Reads                                           | Output                                                                      |
+| ------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| `scripts/s01_select_sample.py` | `val/series.csv`, `meta/games.csv` only         | **LOCAL ONLY** ranked candidates with series IDs, team names, maps, patches |
+| `scripts/s01_grid_audit.py`    | Selected feeds, supplements, `meta/` CSVs       | Counts-only JSON; no IDs, names, maps, or tokens                            |
+| `scripts/s01_genome_probe.py`  | Selected feeds, supplements, `meta/` CSVs       | Counts-only JSON; optional **LOCAL ONLY** detail file outside the repo      |
+| `scripts/s01_grid_replay.py`   | Shared replay logic (not run directly)          | —                                                                           |
+| `scripts/s01_feasibility.py`   | Selects a sample, then runs the audit and probe | External local reports; terminal prints only an aggregate verdict           |
 
 ### What the audit now measures
 
@@ -76,47 +80,31 @@ rather than guessing, and the result must be treated as unverified rather than n
   `.teams[].players[].id`.
 - Events: `actor`/`target` `type` and `id`; `team-won-round` actor is the winning team.
 
-Before step 2, the owner may check CSV header **names** only (not rows) with
-`head -1 "$STL_DATA_DIR/meta/games.csv"` and the same for `rosters.csv` and `val/series.csv`. Column
-names are schema, not licensed match content, and may be shared to correct the scripts.
+The runner checks documented CSV header names only (not metadata rows) before selection. If names are
+missing, it reports those schema names in the local summary and stops before opening any feed.
 
-## Procedure (owner-run, outside the AI session)
+## One-command procedure (owner-run, outside the AI session)
 
 ```bash
 cd /path/to/tacticalgenome
-export STL_DATA_DIR="$(cd ../stl-hackathon-2026-grid-starter && pwd)"
-uv sync --frozen --extra analytics --group dev
+uv run --frozen --extra analytics python -m scripts.s01_feasibility --confirm-authorized --clone
 ```
 
-### Step 1 — Select 3–5 comparable series from metadata only
+Install the project's locked dependencies first if they are not already available:
+`uv sync --frozen --extra analytics --group dev`. The command checks only index headers before reading
+metadata. With `--clone`, it sparsely clones the official starter if absent, starts with the three
+metadata/index CSVs, selects 3–5 valid comparable series (favoring no 1 Hz movement series), then
+checks out only the selected feeds and supplements. It streams those compressed files; it does not
+download or decompress the full corpus. Omit `--clone` for an existing external Git clone. Add
+`--team "TEAM" --map "MAP"` to filter, `--max-series 3` to select the minimum sample, or `--null-runs`
+to change the default 20 reproducible null simulations.
 
-```bash
-uv run --frozen python -m scripts.s01_select_sample --confirm-authorized --top 10
-# optionally focus on a scouting target:
-uv run --frozen python -m scripts.s01_select_sample --confirm-authorized --team "TEAM" --map "MAP"
-```
-
-The selector reads only the two CSV indexes and never opens a `.zst` file. It keeps series with an
-ability supplement whose VALORANT games are all `session_valid=true` and single-session, groups them by
-team and map, prefers series sharing the most common patch, and sorts newest first. Choose a candidate
-with `meets_minimum_comparable_series: true`, ideally a single patch, a mix of starting sides, and no
-low-rate (1 Hz) movement series. At least **3** series are needed for leave-one-series-out validation.
-Its output is **LOCAL ONLY**; do not commit, publish, or paste it into an AI tool.
-
-### Step 2 — Data-quality audit
-
-```bash
-uv run --frozen --extra analytics python -m scripts.s01_grid_audit \
-  --series ID1 --series ID2 --series ID3 --confirm-authorized > ../s01b-audit.json
-```
-
-### Step 3 — Exploratory genome probe
-
-```bash
-uv run --frozen --extra analytics python -m scripts.s01_genome_probe \
-  --series ID1 --series ID2 --series ID3 --confirm-authorized \
-  --null-runs 20 --detail-out "$HOME/s01b-probe-detail.local.json" > ../s01b-probe.json
-```
+The default output location is `../tacticalgenome-local/s01b/<UTC timestamp>/`. `--out` or
+`TG_LOCAL_OUT` may select another external directory. The command refuses paths inside the repository
+or output directories overlapping the dataset clone. Local output files are created with restricted
+permissions; the selector result and pattern-token detail are **LOCAL ONLY**. Terminal output contains
+only aggregate counts/ratios, gates, and a verdict—review it on your machine, but do not paste it into
+Junie until its AI privacy settings are verified.
 
 Probe parameters (provisional research settings, not tactical thresholds): 2–4 ability events, at
 least two distinct players, same team, same round, active play only, 8-second total window, 4-second
@@ -132,12 +120,13 @@ keep it outside the repository and do not share it with any AI service.
 
 ## What may be shared
 
-Only `s01b-audit.json` and `s01b-probe.json` are designed for review. They contain counts, ratios,
-quantiles, documented event-type labels, whitelisted quality/slot labels, and schema key paths. They
-contain no series, game, team, player, or event IDs, names, maps, patches, or ability tokens. The owner
-should still read them before sharing. Do not share the selector output or the probe detail file. Do
-not paste any output into Junie until its AI privacy settings are verified; until then, record results
-in the template below by hand.
+The runner's terminal summary and the aggregate `audit.json` / `probe.json` reports are designed for
+review. They contain counts, ratios, quantiles, documented event-type labels, whitelisted quality/slot
+labels, and schema key paths, not series, game, team, player, or event IDs, names, maps, patches, or
+ability tokens. The owner should still review them against current terms before sharing. Never share
+`selection.local.json` or `probe-detail.local.json`. Do not paste any result into Junie until its AI
+privacy settings are verified; until then, record only the aggregate figures in the template below by
+hand.
 
 ## Results template (to be filled from local runs)
 
@@ -155,7 +144,7 @@ in the template below by hand.
 | Team-specific candidates                                     | `summary.team_specific_candidate_count`                                | Not yet run |
 | Held-out validation practical / replication rate per fold    | `summary.held_out_validation`                                          | Not yet run |
 
-## Decision rule (proposed before any results; owner approval pending)
+## Owner-approved decision rule (2026-12-30)
 
 - **GO** for S02 if, in the selected sample: eligible rounds ≥ 50% of rounds; team resolution
   `agree`/`roster_only`/`state_only` ≥ 95% with no unexplained conflicts; eligible-cast unique
@@ -169,10 +158,12 @@ in the template below by hand.
   exceed the null baseline in a reasonable comparable sample. Scope changes require human review and
   should preserve the genome-first direction.
 
-These thresholds are proposed judgement calls for a feasibility gate, written before any local
-result exists and subject to owner approval; they are not statistical
-standards. Even a GO shows only that ability casts co-occur repeatedly in time; it does **not** show
-intentional coordination, causal effect, or tactical value.
+These are owner-approved judgement calls for this feasibility gate, not statistical standards. Missing
+index columns prevent feed processing and produce **CONDITIONAL GO** pending schema review. A low
+quality share below the NO-GO floor produces **NO-GO**; an absent or inconclusive null baseline remains
+conditional rather than being treated as a successful test. Even a GO shows only that ability casts
+co-occur repeatedly in time; it does **not** show intentional coordination, causal effect, or tactical
+value.
 
 ## Organizer clarifications still needed
 
@@ -188,6 +179,7 @@ intentional coordination, causal effect, or tactical value.
 ## Current decision
 
 **CONDITIONAL GO.** The owner has confirmed registration, license acceptance, local access, and
-storage. Local validation has not been run, and no recurrence, coverage, or insight result exists.
-Junie's AI privacy settings and the MIT copyright holder remain open. Do not start S02 until the owner
-runs this procedure and a human reviews the shareable results.
+storage and approved the feasibility thresholds on 2026-12-30. The one-command runner is covered by
+synthetic tests, but local validation has not been run, and no real recurrence, coverage, or insight
+result exists. Junie's AI privacy settings and the MIT copyright holder remain open. The owner must
+run the command outside the AI session and human-review its local results before recommending S02.

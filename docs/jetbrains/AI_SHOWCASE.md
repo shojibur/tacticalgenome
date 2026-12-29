@@ -64,5 +64,16 @@
 - **Not done:** No local run, coverage result, recurring pattern, or insight exists yet.
 - **Measured impact:** No time-saved or productivity metric was measured.
 
+## 2026-12-30 S01B one-command feasibility runner
+
+- **Tool used:** Junie added a one-command wrapper for the existing metadata selector, GRID audit,
+  and exploratory genome probe, plus synthetic-only tests for sample preference, approved decision
+  gates, output redaction, and external/private report paths.
+- **Data handling:** No GRID clone, feed, metadata row, supplement, or actual run result was opened or
+  supplied to Junie. The runner is intended for the owner to execute outside the AI session while
+  Junie's data privacy settings remain unverified.
+- **Not done:** No real sample was selected or analyzed; there is no evidence-based local verdict yet.
+- **Measured impact:** No time-saved or productivity metric was measured.
+
 This is a work-in-progress workflow note, not a bonus-prize submission or a claim that the project
 meets the hackathon's evidence-backed scouting criteria.

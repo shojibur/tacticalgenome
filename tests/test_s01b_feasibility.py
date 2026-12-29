@@ -7,6 +7,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from scripts.s01_feasibility import (
+    check_schema,
+    choose_sample,
+    evaluate_gates,
+)
+from scripts.s01_feasibility import main as run_feasibility_cli
 from scripts.s01_genome_probe import (
     ProbeParameters,
     StreamEvent,
@@ -502,6 +508,187 @@ def test_rank_candidates_prefers_comparable_patch_series() -> None:
     assert candidates[0]["available_series"] == 4
     assert candidates[0]["selected_series"] == ["3", "2", "1"]
     assert candidates[0]["selected_patch_count"] == 1
+
+
+def test_choose_sample_prefers_series_without_low_rate_movement() -> None:
+    candidates = [
+        {
+            "team_name": "Low Rate Team",
+            "selected_series": ["1", "2", "3"],
+            "selected_low_rate_movement_series": 1,
+            "selected_patch_count": 1,
+            "available_series": 5,
+            "meets_minimum_comparable_series": True,
+        },
+        {
+            "team_name": "Regular Rate Team",
+            "selected_series": ["4", "5", "6"],
+            "selected_low_rate_movement_series": 0,
+            "selected_patch_count": 2,
+            "available_series": 3,
+            "meets_minimum_comparable_series": True,
+        },
+    ]
+
+    assert choose_sample(candidates)["team_name"] == "Regular Rate Team"
+
+
+def test_check_schema_reports_only_missing_public_index_columns(tmp_path: Path) -> None:
+    for folder in ("val", "meta"):
+        (tmp_path / folder).mkdir()
+    _write_csv(
+        tmp_path / "val" / "series.csv",
+        [{"series_id": "schema-fixture", "event": "Synthetic", "ability_supplement": "fixture"}],
+    )
+    _write_csv(tmp_path / "meta" / "games.csv", [{"title": "val", "series_id": "schema-fixture"}])
+    _write_csv(
+        tmp_path / "meta" / "rosters.csv",
+        [{"title": "val", "series_id": "schema-fixture"}],
+    )
+
+    missing = check_schema(tmp_path)
+
+    assert missing["val/series.csv"] == []
+    assert "game_id" in missing["meta/games.csv"]
+    assert "player_id" in missing["meta/rosters.csv"]
+    assert "schema-fixture" not in json.dumps(missing)
+
+
+def test_evaluate_gates_returns_go_conditional_and_no_go() -> None:
+    audit = {
+        "series": [
+            {
+                "replay": {
+                    "rounds": {"round_count": 100, "eligible_round_count": 80},
+                    "actor_team_resolution": {"agree": 98, "roster_only": 2},
+                },
+                "supplement": {
+                    "unique_join": {"eligible_cast_count": 100, "eligible_cast_joined_count": 90}
+                },
+            }
+        ]
+    }
+    probe = {
+        "probe": {
+            "summary": {
+                "candidate_pattern_count": 2,
+                "team_specific_candidate_count": 1,
+                "null_baseline": {"candidate_count_max": 1},
+                "held_out_validation": {
+                    "practical": True,
+                    "folds": [{"replicated_in_held_out_count": 1}],
+                },
+            }
+        }
+    }
+
+    assert evaluate_gates(audit, probe)["verdict"] == "GO"
+    assert (
+        evaluate_gates(audit, probe, {"val/series.csv": ["event"]})["verdict"] == "CONDITIONAL GO"
+    )
+
+    poor_quality = {
+        "series": [
+            {
+                "replay": {
+                    "rounds": {"round_count": 100, "eligible_round_count": 20},
+                    "actor_team_resolution": {"agree": 90, "missing": 10},
+                },
+                "supplement": {
+                    "unique_join": {"eligible_cast_count": 100, "eligible_cast_joined_count": 40}
+                },
+            }
+        ]
+    }
+    assert evaluate_gates(poor_quality, probe)["verdict"] == "NO-GO"
+
+
+def _write_synthetic_grid(root: Path) -> None:
+    for folder in ("val", "val-ability-supplements", "meta"):
+        (root / folder).mkdir(parents=True, exist_ok=True)
+    (root / ".git").mkdir()
+    games: list[dict[str, str]] = []
+    rosters: list[dict[str, str]] = []
+    series_rows: list[dict[str, str]] = []
+    for number in ("101", "102", "103"):
+        builder = _series(number, 3)
+        _write_zst(root / "val" / f"events_{number}_grid.jsonl.zst", builder.envelopes)
+        _write_zst(root / "val-ability-supplements" / f"{number}.jsonl.zst", builder.supplement)
+        game = _games(number)[0]
+        game.update(
+            {
+                "team1_id": "team-a",
+                "team1_name": "Private Synthetic Team",
+                "team1_side": "attacker",
+                "team2_id": "team-b",
+                "team2_name": "Synthetic Opponent",
+                "team2_side": "defender",
+                "started_at": f"2026-01-0{number[-1]}",
+            }
+        )
+        games.append(game)
+        rosters.extend(_rosters(number))
+        series_rows.append(
+            {
+                "series_id": number,
+                "event": "Synthetic Cup",
+                "ability_supplement": f"{number}.jsonl.zst",
+            }
+        )
+    _write_csv(root / "meta" / "games.csv", games)
+    _write_csv(root / "meta" / "rosters.csv", rosters)
+    _write_csv(root / "val" / "series.csv", series_rows)
+
+
+def test_one_command_runs_only_on_synthetic_external_files_and_keeps_stdout_aggregate(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pytest.importorskip("zstandard")
+    root = tmp_path / "synthetic-grid"
+    output = tmp_path / "private-local-results"
+    _write_synthetic_grid(root)
+
+    result = run_feasibility_cli(
+        [
+            "--data-dir",
+            str(root),
+            "--out",
+            str(output),
+            "--team",
+            "Private Synthetic Team",
+            "--confirm-authorized",
+            "--null-runs",
+            "0",
+        ]
+    )
+    captured = capsys.readouterr()
+    stdout = captured.out + captured.err
+
+    assert result == 0
+    assert "CONDITIONAL GO" in stdout
+    for private in ("101", "team-a", "Private Synthetic Team", '"X"', str(root), str(output)):
+        assert private not in stdout
+    assert {path.name for path in output.iterdir()} == {
+        "selection.local.json",
+        "audit.json",
+        "probe.json",
+        "probe-detail.local.json",
+        "summary.json",
+    }
+    assert "Private Synthetic Team" in (output / "selection.local.json").read_text()
+    assert (output / "probe-detail.local.json").stat().st_mode & 0o777 == 0o600
+    assert output.stat().st_mode & 0o777 == 0o700
+
+
+def test_one_command_refuses_repository_output_directory(tmp_path: Path) -> None:
+    from scripts.s01_feasibility import _output_directory
+
+    root = tmp_path / "grid"
+    root.mkdir()
+    repository_output = Path(__file__).resolve().parents[1] / "local-grid-results"
+
+    with pytest.raises(ValueError, match="outside"):
+        _output_directory(str(repository_output), root)
 
 
 def _write_zst(path: Path, rows: list[dict[str, object]]) -> None:
