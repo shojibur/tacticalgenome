@@ -32,5 +32,15 @@
 - **Not done:** No manual browser testing was performed in this session.
 - **Measured impact:** No time-saved or productivity metric was measured.
 
+## 2026-12-29 S00 closure
+
+- **Tool used:** Junie read the GitHub Actions results for run #2 (commit `a602d65`), started separate
+  local API and web instances, checked the health endpoint and Vite proxy, and ran a temporary
+  headless-Chrome script (outside the repository) to check WebGL rendering, camera controls, and the
+  no-WebGL fallback. It updated the S00 verification record with the observed results.
+- **Data handling:** No GRID data was downloaded, opened, or processed.
+- **Not done:** No hands-on human browser test was performed; the browser checks were scripted.
+- **Measured impact:** No time-saved or productivity metric was measured.
+
 This is a work-in-progress workflow note, not a bonus-prize submission or a claim that the project
 meets the hackathon's evidence-backed scouting criteria.
