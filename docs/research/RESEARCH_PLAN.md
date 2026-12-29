@@ -1,16 +1,18 @@
 # Research Plan
 
-## S00 boundary
+## S00 and S01 status
 
 S00 did not access GRID match data, inspect a local sample, or make tactical claims. Public GRID
-starter documentation and its license were reviewed on 2026-12-29; that source documentation is
-summarized in the [data policy](../compliance/DATA_POLICY.md) and [S01 plan](../milestones/S01.md).
-No data was downloaded or added to this repository.
+starter documentation and its license were reviewed on 2026-12-29. S00's technical foundation passed
+owner review, and S01 public-source research is authorized. No local GRID feed, metadata table, or
+supplement was opened, and no data was added to this repository. See the [data policy](../compliance/DATA_POLICY.md)
+and [S01 plan](../milestones/S01.md).
 
 ## S01 dataset audit questions
 
-After S00 human review and explicit S01 approval, verify the current license and authorized inventory
-and answer:
+The public-source S01 review answered the documented schema, license-period, and initial-methodology
+questions. Before any local processing, the owner must verify access/eligibility and handling, then
+answer the remaining sample-specific questions:
 
 1. Is the user an eligible participant, is the Hackathon Period active, and what exact source/version
    and access authorization apply?
@@ -34,18 +36,18 @@ and answer:
 ## Audit method
 
 - Use the published GRID README and agent/license documents as a reference, then verify the exact
-  authorized local inventory and one sample after approval. Start with the index/metadata; do not
-  list, glob, or decompress the corpus to discover matches.
+  authorized local inventory and one sample after owner authorization. Start with the index/metadata;
+  do not list, glob, or decompress the corpus to discover matches.
 - Keep the data clone outside this repository, use `STL_DATA_DIR`, and stream only a small approved
   sample. Do not create persistent decompressed copies or send GRID content to an AI tool until its
-  terms and required privacy settings are verified.
+  exact terms and required privacy settings are verified.
 - Record source owner, license version/date, allowed purpose, eligible users, approved storage,
   retention/deletion, output permissions, and unresolved questions. Keep restricted contract and
   payload content private.
 - Label observed, inferred, interpolated, and synthetic material separately; do not infer absent data
   is zero or invent landing locations or movement.
 - Request written clarification and stop before ingestion if any right or handling requirement is
-  unclear. A human reviewer must approve the audit and handling plan before later implementation.
+  unclear. A human reviewer must approve the local audit before later implementation.
 
 ## Other research
 

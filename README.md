@@ -4,20 +4,24 @@
 
 TacticalGenome is an early-stage, evidence-first tactical scouting project for professional
 VALORANT. The long-term goal is to help coaches explore recurring, coordinated team patterns and
-the evidence behind them. This repository currently contains only the S00 foundation: a local API
-health check and a small interactive geometric rendering check. **It does not contain match data,
-scouting analysis, discoveries, or predictions.**
+the evidence behind them. This repository contains the S00 foundation and S01 public-source research
+artifacts, including a synthetic-tested owner-run audit helper. **It does not contain GRID data,
+local match analysis, tactical discoveries, or predictions.**
 
 ## Current status
 
-- Milestone: **S00 — Foundation and hackathon compliance** (human review required before S01).
-- GRID data: no dataset cloned, opened, or processed. Public starter documentation and license were
-  reviewed on 2026-12-29; local authorization, sample quality, and handling remain unaudited.
+- Milestone: **S01 — GRID authorization and feasibility**. S00's technical foundation passed owner
+  review; the public-source audit is documented, while owner authorization and local sample audit
+  remain unverified. Human review is required before S02.
+- GRID data: no local feed, metadata table, or ability supplement was opened or processed; no GRID
+  files are included in this repository. Public starter documentation and license were reviewed on
+  2026-12-29; local authorization and sample quality remain unverified.
 - Tactical analysis: not implemented.
 - Hackathon product direction (project design choice): genome-first discovery of recurring
   multi-player tactical sequences, evidence-linked pattern graphs, 3D exploration with a readable 2D
   path, and cross-match variation comparison. Utility and Operator views are supporting context only.
-  All of this is subject to S01 evidence and approval.
+  The local feasibility decision and any later implementation remain subject to S01 evidence and
+  human review.
 - Source repository: public on GitHub; deployment or public demo: not configured.
 - MIT license: **draft only, not an effective grant**, pending explicit project owner approval of the
   copyright holder and terms; see [`LICENSE`](LICENSE).
@@ -79,13 +83,15 @@ history. Both are defense in depth, not a guarantee or substitute for human revi
 
 ## Data and evidence safeguards
 
-- Do not add licensed GRID material without confirming authorization, applicable terms, and the S01
-  human approval gate. Keep any approved GRID clone outside this repository and use `STL_DATA_DIR`.
+- Do not read licensed GRID material without confirming participant eligibility, current
+  authorization, and local handling. Keep any approved GRID clone outside this repository and use
+  `STL_DATA_DIR`; S01's public-source review does not itself authorize local data access.
 - The starter-repository folder name, `data/raw/`, `data/processed/`, common dataset formats
   (including SQLite/DuckDB), local environment files, and credential files are ignored by Git. CI
   also checks indexed paths and credential patterns.
-- Before any AI tool receives GRID data, verify its terms and enable any offered model-training or
-  input-retention opt-outs. Junie's applicable setting is not verified; do not send it GRID content.
+- Before any AI tool receives GRID data, verify its exact applicable terms and settings, and enable
+  any offered model-training or input-retention opt-outs. Junie's account/session setting is not
+  verified; do not send it GRID content.
 - Keep observed events, inferred relationships, interpolated positions, and synthetic visuals
   distinguishable. Never invent missing events, ability landing positions, or player movement.
 - Describe observational findings as associations, not causal effects. State the supporting sample
@@ -110,7 +116,7 @@ docs/
   compliance/          Hackathon, data, and third-party review
   milestones/          Roadmap and S00/S01 scope/acceptance criteria
   jetbrains/           Actual JetBrains/Junie workflow record
-scripts/               Repository safety check
+scripts/               Repository safety check and owner-run S01 audit helper
 tests/                 Safety-check tests
 .run/                  Shareable JetBrains run configurations
 ```
@@ -130,8 +136,8 @@ is not affiliated with or endorsed by Riot Games or Cloud9.
 
 ## Hackathon readiness
 
-This foundation is not a submission-ready scouting product. The required future evidence-backed
-scouting insight, licensed-data audit, accessible working demo, owner license approval,
-methodology review, and short public demonstration video remain outstanding.
+This project is not a submission-ready scouting product. The authorized local data audit, real
+evidence-backed scouting insight, accessible working demo, owner license approval, methodology review,
+and short public demonstration video remain outstanding.
 See [`docs/compliance/HACKATHON_RULES.md`](docs/compliance/HACKATHON_RULES.md) for verified source
 requirements and status.

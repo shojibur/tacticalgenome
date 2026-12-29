@@ -6,8 +6,8 @@ evidence, tests where applicable, documented limitations, and human review.
 
 | Milestone                                       | Objective                                                                                                                   | Scope boundary / exit evidence                                                                       |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| S00 — Foundation and compliance                 | Local web/API scaffold, rendering capability check, safeguards, and policy notes                                            | Corrective S00 review recorded; human review required before S01                                     |
-| S01 — GRID authorization and feasibility        | Audit rights, handling, approved sample, actual event fields, and feasibility for multi-player sequence analysis            | Written audit and approved handling plan; no access until S00 review and explicit approval           |
+| S00 — Foundation and compliance                 | Local web/API scaffold, rendering capability check, safeguards, and policy notes                                            | Technical foundation reviewed; open license/browser items remain recorded                            |
+| S01 — GRID authorization and feasibility        | Audit rights, handling, approved sample, actual event fields, and feasibility for multi-player sequence analysis            | Public-source review complete; authorized local audit and S01 human review remain before S02         |
 | S02 — Canonical events and sequence discovery   | Define provenance-preserving events and test whether authorized evidence supports recurring multi-player tactical sequences | Reproducible, tested method; evidence/sample links and limitations; no fabricated events or findings |
 | S03 — Evidence graph and Genome Explorer        | Build pattern relationships and a game-inspired 3D exploration experience with a readable 2D/accessibility path             | Tested graph contracts, support context, uncertainty, evidence links, and human-reviewed usability   |
 | S04 — Variation comparison and coaching insight | Compare observed patterns across supported match contexts and produce a useful evidence-backed insight                      | Real insight with sample context, uncertainty, and limitations; observational associations only      |
@@ -20,6 +20,9 @@ support remain future product directions. The S00 geometric scene is only a rend
 not the Genome Explorer or the Category 1 MVP. Do not claim a scouting insight or product capability
 before it is implemented and supported by authorized evidence.
 
-S00 is the only active milestone. Do not begin S01 or use data until a human has reviewed S00 and
-explicitly approved the transition. Deployment, publication, and milestone advancement require human
-approval.
+S01 is the active milestone. The owner stated S00's technical foundation passed review and authorized
+this S01 task. Local GRID processing still requires verified participant eligibility, applicable
+license/access authorization, and approved local handling; no GRID content may be sent to an AI service
+until its exact terms/settings and required opt-outs are verified. Do not begin S02 until the local
+audit is complete and human-reviewed. Deployment, publication, and later milestone advancement
+require human approval.
