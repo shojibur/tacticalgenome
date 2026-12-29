@@ -61,7 +61,8 @@
   sequence probe, all with synthetic-only regression tests.
 - **Data handling:** Junie AI privacy settings are unverified, so no GRID file or script output was
   given to Junie; the owner runs the scripts outside the AI session.
-- **Not done:** No local run, coverage result, recurring pattern, or insight exists yet.
+- **Not done at that point:** No local run, coverage result, recurring pattern, or insight had been
+  reported; the owner later reported an initial exact run in the S01B entry below.
 - **Measured impact:** No time-saved or productivity metric was measured.
 
 ## 2026-12-30 S01B one-command feasibility runner
@@ -70,9 +71,22 @@
   and exploratory genome probe, plus synthetic-only tests for sample preference, approved decision
   gates, output redaction, and external/private report paths.
 - **Data handling:** No GRID clone, feed, metadata row, supplement, or actual run result was opened or
-  supplied to Junie. The runner is intended for the owner to execute outside the AI session while
-  Junie's data privacy settings remain unverified.
-- **Not done:** No real sample was selected or analyzed; there is no evidence-based local verdict yet.
+  supplied to Junie. The owner later reported that an initial exact run passed the primary data-quality
+  gates but found no qualifying candidates; the local counts were not shared.
+- **Not done:** Junie did not select or analyze a real sample, and the reported result has not been
+  independently reviewed here. Junie's data privacy settings remain unverified.
+- **Measured impact:** No time-saved or productivity metric was measured.
+
+## 2026-12-30 S01C adaptive feasibility preparation
+
+- **Tool used:** Junie reviewed the existing exact probe and extended the owner-run command with
+  synthetic-tested sequence alternatives, token/context diagnostics, Holm-adjusted exploration, and
+  one independent held-out comparison. The existing approved S01B gates remain unchanged.
+- **Data handling:** No GRID feed, metadata row, supplement, or owner result was given to or opened by
+  Junie. The owner reported that an initial exact probe had zero qualifying candidates, but no
+  restricted counts were shared.
+- **Not done:** No adaptive test has run on real data; there is no locally verified recurrence or
+  insight.
 - **Measured impact:** No time-saved or productivity metric was measured.
 
 This is a work-in-progress workflow note, not a bonus-prize submission or a claim that the project

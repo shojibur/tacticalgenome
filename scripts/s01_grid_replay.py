@@ -562,32 +562,73 @@ def round_map(
     return next(iter(names)) if len(names) == 1 else None
 
 
-def supplement_tokens(rows: Iterable[object]) -> tuple[dict[str, str], Counter[str]]:
-    """Map in-GRID supplement event IDs to documented GRID ability IDs; drop conflicts."""
-    tokens: dict[str, str] = {}
-    conflicts: set[str] = set()
+_SLOT_TOKENS = frozenset({"ABILITY_1", "ABILITY_2", "GRENADE", "ULTIMATE"})
+
+
+def supplement_token_views(
+    rows: Iterable[object],
+) -> tuple[dict[str, str], dict[str, str], Counter[str]]:
+    """Map in-GRID supplement event IDs to ability and documented slot tokens."""
+    abilities: dict[str, str] = {}
+    slots: dict[str, str] = {}
+    in_grid_event_ids: set[str] = set()
+    ability_conflicts: set[str] = set()
+    slot_conflicts: set[str] = set()
     counts: Counter[str] = Counter()
     for raw_row in rows:
         row = as_object(raw_row)
         if row is None or row.get("in_grid") is not True:
             continue
         event_id = as_text(row.get("grid_event_id"))
-        ability = as_text(row.get("ability"))
         if event_id is None:
             counts["in_grid_without_event_id"] += 1
             continue
+        in_grid_event_ids.add(event_id)
+
+        raw_ability = row.get("ability")
+        if isinstance(raw_ability, str):
+            counts["ability_value_type_string"] += 1
+            ability = raw_ability or None
+        elif isinstance(raw_ability, int) and not isinstance(raw_ability, bool):
+            counts["ability_value_type_integer"] += 1
+            ability = str(raw_ability)
+        else:
+            counts["ability_value_type_other"] += 1
+            ability = None
         if ability is None:
             counts["ability_missing"] += 1
-            continue
-        existing = tokens.get(event_id)
-        if existing is not None and existing != ability:
-            conflicts.add(event_id)
-        tokens.setdefault(event_id, ability)
-    for event_id in conflicts:
-        del tokens[event_id]
-    counts["conflicting_ability_event_ids"] = len(conflicts)
-    counts["tokenized_event_ids"] = len(tokens)
-    return tokens, counts
+        else:
+            existing_ability = abilities.get(event_id)
+            if existing_ability is not None and existing_ability != ability:
+                ability_conflicts.add(event_id)
+            abilities.setdefault(event_id, ability)
+
+        raw_slot = row.get("slot")
+        slot = raw_slot if isinstance(raw_slot, str) and raw_slot in _SLOT_TOKENS else None
+        if slot is not None:
+            existing_slot = slots.get(event_id)
+            if existing_slot is not None and existing_slot != slot:
+                slot_conflicts.add(event_id)
+            slots.setdefault(event_id, slot)
+
+    for event_id in ability_conflicts:
+        del abilities[event_id]
+    for event_id in slot_conflicts:
+        del slots[event_id]
+    counts["conflicting_ability_event_ids"] = len(ability_conflicts)
+    counts["tokenized_event_ids"] = len(abilities)
+    counts["conflicting_slot_event_ids"] = len(slot_conflicts)
+    counts["slot_tokenized_event_ids"] = len(slots)
+    counts["distinct_ability_token_count"] = len(set(abilities.values()))
+    counts["distinct_slot_token_count"] = len(set(slots.values()))
+    counts["supplement_in_grid_event_ids"] = len(in_grid_event_ids)
+    return abilities, slots, counts
+
+
+def supplement_tokens(rows: Iterable[object]) -> tuple[dict[str, str], Counter[str]]:
+    """Map in-GRID supplement event IDs to documented GRID ability IDs; drop conflicts."""
+    abilities, _, counts = supplement_token_views(rows)
+    return abilities, counts
 
 
 def quantiles(values: Sequence[float]) -> dict[str, float | int | None]:

@@ -659,6 +659,10 @@ def test_one_command_runs_only_on_synthetic_external_files_and_keeps_stdout_aggr
             "--confirm-authorized",
             "--null-runs",
             "0",
+            "--adaptive-null-runs",
+            "0",
+            "--held-out-null-runs",
+            "0",
         ]
     )
     captured = capsys.readouterr()
@@ -672,11 +676,18 @@ def test_one_command_runs_only_on_synthetic_external_files_and_keeps_stdout_aggr
         "selection.local.json",
         "audit.json",
         "probe.json",
+        "adaptive.json",
+        "adaptive-detail.local.json",
         "probe-detail.local.json",
         "summary.json",
     }
     assert "Private Synthetic Team" in (output / "selection.local.json").read_text()
+    adaptive_report = (output / "adaptive.json").read_text()
+    for private in ("101", "team-a", "Private Synthetic Team", '"X"'):
+        assert private not in adaptive_report
     assert (output / "probe-detail.local.json").stat().st_mode & 0o777 == 0o600
+    assert (output / "adaptive-detail.local.json").stat().st_mode & 0o777 == 0o600
+    assert (output / "adaptive.json").stat().st_mode & 0o777 == 0o600
     assert output.stat().st_mode & 0o777 == 0o700
 
 

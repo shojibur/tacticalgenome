@@ -1,4 +1,4 @@
-"""One-command, owner-run S01B GRID feasibility check.
+"""One-command, owner-run S01B/S01C GRID feasibility check.
 
 Run outside the AI session with:
 ``uv run --frozen --extra analytics python -m scripts.s01_feasibility --confirm-authorized``.
@@ -21,6 +21,7 @@ from importlib import import_module
 from pathlib import Path
 from typing import cast
 
+from scripts.s01_genome_adaptive import run_adaptive_from_grid
 from scripts.s01_genome_probe import _run as run_probe
 from scripts.s01_grid_audit import _run as run_audit
 from scripts.s01_grid_replay import (
@@ -400,6 +401,8 @@ def run_feasibility(
     max_series: int = 5,
     null_runs: int = 20,
     seed: int = 20260112,
+    adaptive_null_runs: int = 20,
+    held_out_null_runs: int = 100,
 ) -> dict[str, object]:
     if not authorized:
         raise PermissionError("explicit authorization confirmation is required")
@@ -447,7 +450,49 @@ def run_feasibility(
         str(probe_detail_path),
     )
     probe_detail_path.chmod(0o600)
+    adaptive, adaptive_detail = run_adaptive_from_grid(
+        series_ids,
+        str(data_root),
+        True,
+        adaptive_null_runs,
+        held_out_null_runs,
+        seed,
+    )
+    adaptive_detail_path = output_dir / "adaptive-detail.local.json"
+    adaptive_detail_json = json.dumps(adaptive_detail, indent=2, sort_keys=True) + "\n"
+    _write_private(adaptive_detail_path, adaptive_detail_json)
+    diagnostic_funnel = adaptive.get("diagnostic_funnel")
+    if isinstance(diagnostic_funnel, dict):
+        diagnostic_funnel["selected_sample_context"] = _mapping(audit.get("comparability"))
     decision = evaluate_gates(audit, probe)
+    probe_summary = _mapping(_mapping(probe.get("probe")).get("summary"))
+    probe_null = _mapping(probe_summary.get("null_baseline"))
+    probe_holdout = _mapping(probe_summary.get("held_out_validation"))
+    probe_candidate_count = _count(probe_summary.get("candidate_pattern_count"))
+    probe_null_mean = probe_null.get("candidate_count_mean")
+    probe_null_max = probe_null.get("candidate_count_max")
+    decision["exploratory_s01c"] = {
+        "approved_go_gates_changed": False,
+        "recommendation": adaptive.get("recommendation"),
+        "initial_exact_probe_diagnosis": {
+            "candidate_pattern_count": probe_candidate_count,
+            "null_candidate_count_mean": probe_null_mean,
+            "null_candidate_count_max": probe_null_max,
+            "null_degenerate_at_zero": (
+                probe_candidate_count == 0 and probe_null_mean == 0 and probe_null_max == 0
+            ),
+            "held_out_practical": probe_holdout.get("practical"),
+            "held_out_reason": probe_holdout.get("reason"),
+        },
+        "diagnostic_funnel": adaptive.get("diagnostic_funnel"),
+        "configuration_test_count": adaptive.get("configuration_test_count"),
+        "null_degenerate_test_count": adaptive.get("null_degenerate_test_count"),
+        "selected_configuration": adaptive.get("selected_configuration"),
+        "held_out_validation": adaptive.get("held_out_validation"),
+        "recommendation_notice": adaptive.get("interpretation_notice"),
+        "full_results_file": "adaptive.json",
+        "local_detail_file": "adaptive-detail.local.json",
+    }
     local_selection = {
         "notice": "LOCAL ONLY: licensed GRID metadata; never commit or share.",
         "selection": selected,
@@ -456,6 +501,7 @@ def run_feasibility(
         ("selection.local.json", local_selection),
         ("audit.json", audit),
         ("probe.json", probe),
+        ("adaptive.json", adaptive),
         ("summary.json", decision),
     ):
         _write_private(output_dir / filename, json.dumps(value, indent=2, sort_keys=True) + "\n")
@@ -475,6 +521,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--map", dest="map_name", help="exact map-name filter")
     parser.add_argument("--max-series", type=int, default=5, choices=range(3, 6))
     parser.add_argument("--null-runs", type=int, default=20, choices=range(0, 201))
+    parser.add_argument("--adaptive-null-runs", type=int, default=20, choices=range(0, 201))
+    parser.add_argument("--held-out-null-runs", type=int, default=100, choices=range(0, 201))
     parser.add_argument("--seed", type=int, default=20260112)
     parser.add_argument("--confirm-authorized", action="store_true")
     return parser
@@ -497,6 +545,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.max_series,
             args.null_runs,
             args.seed,
+            args.adaptive_null_runs,
+            args.held_out_null_runs,
         )
     except Exception as error:
         print(

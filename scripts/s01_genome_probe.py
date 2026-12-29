@@ -67,6 +67,7 @@ class TeamRoundStream:
     team_key: str
     duration_seconds: float
     events: tuple[StreamEvent, ...]
+    context_key: str | None = None
 
 
 @dataclass
@@ -77,6 +78,10 @@ class PatternSupport:
         default_factory=lambda: defaultdict(set)
     )
     team_series: defaultdict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
+    context_rounds: defaultdict[str, set[tuple[str, int]]] = field(
+        default_factory=lambda: defaultdict(set)
+    )
+    context_series: defaultdict[str, set[str]] = field(default_factory=lambda: defaultdict(set))
     spans: list[float] = field(default_factory=list)
 
 
@@ -181,7 +186,12 @@ def circular_shift(stream: TeamRoundStream, generator: random.Random) -> TeamRou
         )
     shifted.sort(key=lambda item: item.offset_seconds)
     return TeamRoundStream(
-        stream.series_key, stream.round_key, stream.team_key, duration, tuple(shifted)
+        stream.series_key,
+        stream.round_key,
+        stream.team_key,
+        duration,
+        tuple(shifted),
+        stream.context_key,
     )
 
 
