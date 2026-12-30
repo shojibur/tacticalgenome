@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getGenomeMeta, getPatternEvidence, getTeamGraph } from './api/genome';
+import { getGenomeMeta, getPatternEvidence, getTeamBrief, getTeamGraph } from './api/genome';
 import { checkApiHealth, type HealthState } from './api/health';
 import { CommandCenter } from './components/CommandCenter';
 import { useGenomeStore } from './store';
@@ -10,6 +10,7 @@ function App() {
     meta,
     graph,
     evidence,
+    brief,
     selectedTeamId,
     selectedPatternId,
     mapFilter,
@@ -22,6 +23,7 @@ function App() {
     setMeta,
     setGraph,
     setEvidence,
+    setBrief,
     selectTeam,
     selectPattern,
     setMapFilter,
@@ -95,6 +97,24 @@ function App() {
   ]);
 
   useEffect(() => {
+    if (!selectedTeamId) {
+      setBrief(null);
+      return;
+    }
+    const controller = new AbortController();
+    setBrief(null);
+    void getTeamBrief(selectedTeamId, { map: mapFilter, side: sideFilter }, controller.signal)
+      .then(setBrief)
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setBrief(null);
+          setError(cause instanceof Error ? cause.message : 'Intelligence brief is unavailable.');
+        }
+      });
+    return () => controller.abort();
+  }, [mapFilter, selectedTeamId, setBrief, setError, sideFilter]);
+
+  useEffect(() => {
     if (!graph) return;
     const patterns = graph.nodes.filter((node) => node.type === 'pattern');
     if (patterns.some((node) => node.id === selectedPatternId)) return;
@@ -141,6 +161,7 @@ function App() {
       meta={meta}
       graph={graph}
       evidence={evidence}
+      brief={brief}
       selectedTeamId={selectedTeamId}
       selectedPatternId={selectedPatternId}
       mapFilter={mapFilter}
@@ -149,6 +170,7 @@ function App() {
       minRounds={minRounds}
       graphLoading={graphLoading}
       evidenceLoading={evidenceLoading}
+      briefLoading={Boolean(selectedTeamId) && brief === null && !error}
       error={error}
       onSelectTeam={selectTeam}
       onSelectPattern={selectPattern}

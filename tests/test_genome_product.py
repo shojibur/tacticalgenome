@@ -162,12 +162,36 @@ def test_api_serves_filtered_graph_and_evidence(
     assert {item["map"] for item in evidence.json()["variations"]} == {"Synthetic Split"}
     assert evidence.json()["occurrences"][0]["events"][0]["position"]["x"] > 0
 
+    brief = client.get(
+        f"/api/genome/teams/{team['id']}/brief",
+        params={"map": "Synthetic Split", "side": "attacker"},
+    )
+    assert brief.status_code == 200
+    brief_payload = brief.json()
+    assert brief_payload["analyzed_rounds"] == 6
+    assert brief_payload["team_baseline"]["wins"] == 4
+    assert brief_payload["artifact_pattern_count"] >= brief_payload["pattern_count"]
+    assert brief_payload["pattern_count"] >= 1
+    assert "not recomputed" in brief_payload["null_scope"]
+    brief_finding = next(
+        item for item in brief_payload["findings"] if item["pattern_id"] == pattern_node["id"]
+    )
+    assert brief_finding["round_support"] == 4
+    assert brief_finding["series_support"] == 2
+    assert brief_finding["dominant_map"] == "Synthetic Split"
+    assert brief_finding["dominant_map_share"] == 1
+    assert brief_finding["dominant_side"] == "attacker"
+    assert brief_finding["distinct_players"] == 2
+    assert brief_finding["small_sample"] is True
+    assert "descriptive association" in brief_finding["evidence_summary"]
+
     opposite_side = client.get(f"/api/genome/teams/{team['id']}/graph", params={"side": "defender"})
     opposite_pattern = next(
         node for node in opposite_side.json()["nodes"] if node["type"] == "pattern"
     )
     assert opposite_pattern["round_support"] == 8
     assert client.get("/api/genome/teams/missing-team/graph").status_code == 404
+    assert client.get("/api/genome/teams/missing-team/brief").status_code == 404
 
 
 def test_api_reports_missing_local_artifact_without_fabricating_data(

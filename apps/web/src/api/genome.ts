@@ -49,6 +49,37 @@ export interface GenomeGraph {
   null_baseline: NullBaseline;
 }
 
+export interface BriefFinding {
+  pattern_id: string;
+  label: string;
+  round_support: number;
+  analyzed_rounds: number;
+  round_share: number | null;
+  series_support: number;
+  dominant_map: string | null;
+  dominant_map_share: number | null;
+  dominant_side: string | null;
+  dominant_side_share: number | null;
+  distinct_players: number;
+  median_span_seconds: number;
+  outcomes: RateEstimate;
+  small_sample: boolean;
+  outcome_separated: boolean;
+  evidence_summary: string;
+}
+
+export interface TeamBrief {
+  source: GenomeSource;
+  team_id: string;
+  analyzed_rounds: number;
+  team_baseline: RateEstimate;
+  pattern_count: number;
+  artifact_pattern_count: number;
+  null_baseline: NullBaseline;
+  null_scope: string;
+  findings: BriefFinding[];
+}
+
 export interface Position {
   x: number;
   y: number;
@@ -154,6 +185,17 @@ export function getTeamGraph(
   if (filters.query) params.set('q', filters.query);
   params.set('min_rounds', String(filters.minRounds));
   return getJson(`/api/genome/teams/${encodeURIComponent(teamId)}/graph?${params}`, signal);
+}
+
+export function getTeamBrief(
+  teamId: string,
+  filters: { map: string; side: string },
+  signal?: AbortSignal,
+): Promise<TeamBrief> {
+  const params = new URLSearchParams();
+  if (filters.map) params.set('map', filters.map);
+  if (filters.side) params.set('side', filters.side);
+  return getJson(`/api/genome/teams/${encodeURIComponent(teamId)}/brief?${params}`, signal);
 }
 
 export function getPatternEvidence(

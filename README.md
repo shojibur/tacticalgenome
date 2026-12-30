@@ -72,19 +72,14 @@ through Vite's same-origin `/api` proxy. The explorer supports team/map/side fil
 interactive 3D orbit/zoom/pan, reset/fullscreen, a 2D fallback, and a supporting event timeline.
 Interpolated caster positions are labelled as samples, not ability landing positions or movement.
 
-### Synthetic UI smoke data
+### Run the synthetic demo
 
-For UI-only development, create clearly marked fictional data outside the repository and point the
-API to its generated artifact. This is not a tactical finding and must not be presented as real GRID
-analysis.
+Build the web app, create fictional GRID-shaped test data and a local artifact outside the
+repository, then serve the app and API together on `http://127.0.0.1:8000`. Synthetic results are
+for product demonstration only and are not real GRID analysis or scouting evidence.
 
 ```bash
-uv run --frozen --extra analytics python -m scripts.genome_synthetic
-uv run --frozen --extra analytics python -m scripts.genome_build \
-  --data-dir ../tacticalgenome-local/synthetic-grid \
-  --out ../tacticalgenome-local/genome/synthetic.json --null-runs 0
-TG_GENOME_PATH=../tacticalgenome-local/genome/synthetic.json \
-  uv run --frozen uvicorn app.main:app --app-dir apps/api --reload --host 127.0.0.1 --port 8000
+npm run demo
 ```
 
 ## Checks

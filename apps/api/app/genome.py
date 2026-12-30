@@ -181,6 +181,37 @@ class PatternEvidence(BaseModel):
     variations: list[VariationSlice] = Field(default_factory=list)
 
 
+class BriefFinding(BaseModel):
+    pattern_id: str
+    label: str
+    round_support: int
+    analyzed_rounds: int
+    round_share: float | None
+    series_support: int
+    dominant_map: str | None
+    dominant_map_share: float | None
+    dominant_side: str | None
+    dominant_side_share: float | None
+    distinct_players: int
+    median_span_seconds: float
+    outcomes: RateEstimate
+    small_sample: bool
+    outcome_separated: bool
+    evidence_summary: str
+
+
+class TeamBrief(BaseModel):
+    source: Literal["grid", "synthetic"]
+    team_id: str
+    analyzed_rounds: int
+    team_baseline: RateEstimate
+    pattern_count: int
+    artifact_pattern_count: int
+    null_baseline: NullBaseline
+    null_scope: str
+    findings: list[BriefFinding]
+
+
 def artifact_path() -> Path:
     requested = Path(os.environ.get("TG_GENOME_PATH", str(_DEFAULT_ARTIFACT))).expanduser()
     if not requested.is_absolute():
@@ -249,6 +280,13 @@ def _series_support(occurrences: list[Occurrence]) -> int:
     return len({item.series_id for item in occurrences})
 
 
+def _unique_occurrences(occurrences: list[Occurrence]) -> list[Occurrence]:
+    by_round: dict[tuple[str, int], Occurrence] = {}
+    for occurrence in occurrences:
+        by_round.setdefault((occurrence.series_id, occurrence.round_number), occurrence)
+    return list(by_round.values())
+
+
 def _rate_estimate(outcomes: list[str]) -> RateEstimate:
     observed = [outcome for outcome in outcomes if outcome in ("win", "loss")]
     wins = observed.count("win")
@@ -309,6 +347,61 @@ def _variation_slices(occurrences: list[Occurrence]) -> list[VariationSlice]:
             )
         )
     return result
+
+
+def _brief_finding(pattern: Pattern, rounds: list[RoundContext]) -> BriefFinding:
+    occurrences = _unique_occurrences(pattern.occurrences)
+    outcomes = _rate_estimate([item.outcome for item in occurrences])
+    baseline = _rate_estimate([item.outcome for item in rounds])
+    support = len(occurrences)
+    map_counts = Counter(item.map for item in occurrences if item.map)
+    side_counts = Counter(item.side for item in occurrences if item.side)
+    dominant_map, map_count = map_counts.most_common(1)[0] if map_counts else (None, 0)
+    dominant_side, side_count = side_counts.most_common(1)[0] if side_counts else (None, 0)
+    separated = (
+        outcomes.interval_low is not None
+        and outcomes.interval_high is not None
+        and baseline.interval_low is not None
+        and baseline.interval_high is not None
+        and (
+            outcomes.interval_low > baseline.interval_high
+            or outcomes.interval_high < baseline.interval_low
+        )
+    )
+    players = {event.player_id for item in occurrences for event in item.events}
+    series_count = _series_support(occurrences)
+    round_share = support / len(rounds) if rounds else None
+    outcome_text = (
+        f"{outcomes.wins} of {outcomes.rounds} supported rounds were wins, versus "
+        f"{baseline.wins} of {baseline.rounds} rounds in the team baseline."
+        if outcomes.rounds and baseline.rounds
+        else "Outcome context is unavailable for this filtered sample."
+    )
+    analyzed_rounds = len(rounds)
+    evidence_summary = (
+        f"Observed in {support} of {analyzed_rounds} analyzed rounds across {series_count} "
+        f"series. {outcome_text} This is descriptive association, not evidence of causation."
+    )
+    return BriefFinding(
+        pattern_id=pattern.id,
+        label=pattern.label,
+        round_support=support,
+        analyzed_rounds=analyzed_rounds,
+        round_share=round_share,
+        series_support=series_count,
+        dominant_map=dominant_map,
+        dominant_map_share=map_count / support if support and dominant_map else None,
+        dominant_side=dominant_side,
+        dominant_side_share=side_count / support if support and dominant_side else None,
+        distinct_players=len(players),
+        median_span_seconds=statistics.median(item.span_seconds for item in occurrences)
+        if occurrences
+        else 0.0,
+        outcomes=outcomes,
+        small_sample=support < 10,
+        outcome_separated=separated,
+        evidence_summary=evidence_summary,
+    )
 
 
 def _is_group_subsequence(smaller: list[list[str]], larger: list[list[str]]) -> bool:
@@ -494,4 +587,37 @@ def pattern_evidence(
             team_baseline=team_baseline,
         ),
         variations=_variation_slices(occurrences),
+    )
+
+
+@router.get("/teams/{team_id}/brief", response_model=TeamBrief)
+def team_brief(
+    team_id: str,
+    map_name: str | None = Query(default=None, alias="map"),
+    side: str | None = None,
+) -> TeamBrief:
+    artifact = load_artifact()
+    team = next((candidate for candidate in artifact.teams if candidate.id == team_id), None)
+    if team is None:
+        raise HTTPException(status_code=404, detail="Team not found in the local genome artifact.")
+    rounds = _filter_rounds(team.rounds, map_name, side)
+    findings = [
+        _brief_finding(pattern.model_copy(update={"occurrences": occurrences}), rounds)
+        for pattern in team.patterns
+        if (occurrences := _filter_occurrences(pattern.occurrences, map_name, side))
+    ]
+    findings.sort(key=lambda item: (-item.round_support, -item.series_support, item.pattern_id))
+    return TeamBrief(
+        source=artifact.source,
+        team_id=team.id,
+        analyzed_rounds=len(rounds),
+        team_baseline=_rate_estimate([item.outcome for item in rounds]),
+        pattern_count=len(findings),
+        artifact_pattern_count=len(team.patterns),
+        null_baseline=team.null_baseline,
+        null_scope=(
+            "The shuffled null baseline covers the artifact's selected team sample and is not "
+            "recomputed after map or side filters."
+        ),
+        findings=findings[:3],
     )

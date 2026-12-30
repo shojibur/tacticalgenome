@@ -7,6 +7,30 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'three-core',
+                test: /[\\/]node_modules[\\/]three[\\/]/,
+                maxSize: 450_000,
+              },
+              {
+                name: 'three-stdlib',
+                test: /[\\/]node_modules[\\/]three-stdlib[\\/]/,
+                maxSize: 450_000,
+              },
+              {
+                name: 'react-three',
+                test: /[\\/]node_modules[\\/]@react-three[\\/]/,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       host: '127.0.0.1',
       proxy: {

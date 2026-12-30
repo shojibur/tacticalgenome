@@ -1,16 +1,17 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GenomeGraph, GenomeMeta, Pattern, PatternEvidence } from './api/genome';
+import type { GenomeGraph, GenomeMeta, Pattern, PatternEvidence, TeamBrief } from './api/genome';
 import App from './App';
 import { useGenomeStore } from './store';
 
-const { getGenomeMeta, getPatternEvidence, getTeamGraph } = vi.hoisted(() => ({
+const { getGenomeMeta, getPatternEvidence, getTeamBrief, getTeamGraph } = vi.hoisted(() => ({
   getGenomeMeta: vi.fn(),
   getPatternEvidence: vi.fn(),
+  getTeamBrief: vi.fn(),
   getTeamGraph: vi.fn(),
 }));
 
-vi.mock('./api/genome', () => ({ getGenomeMeta, getPatternEvidence, getTeamGraph }));
+vi.mock('./api/genome', () => ({ getGenomeMeta, getPatternEvidence, getTeamBrief, getTeamGraph }));
 vi.mock('./components/GenomeScene', () => ({
   GenomeScene: ({ onSelect }: { onSelect: (id: string) => void }) => (
     <div data-testid="genome-scene">
@@ -58,6 +59,15 @@ const graph: GenomeGraph = {
       series_support: 0,
       occurrence_count: 18,
       groups: [],
+    },
+    {
+      id: 'pattern-2',
+      type: 'pattern',
+      label: 'Flash + Wall',
+      round_support: 12,
+      series_support: 2,
+      occurrence_count: 12,
+      groups: [['Flash', 'Wall']],
     },
   ],
   edges: [{ source: 'pattern-1', target: 'ability:Smoke', type: 'pattern_ability', weight: 18 }],
@@ -122,6 +132,81 @@ const evidence = {
   ],
 } as PatternEvidence;
 
+const brief: TeamBrief = {
+  source: 'synthetic',
+  team_id: 'team-one',
+  analyzed_rounds: 24,
+  team_baseline: {
+    wins: 18,
+    rounds: 24,
+    rate: 0.75,
+    interval_low: 0.55,
+    interval_high: 0.88,
+  },
+  pattern_count: 2,
+  artifact_pattern_count: 2,
+  null_baseline: {
+    method: 'per-player circular time shift within each team-round',
+    runs: 20,
+    candidate_count_mean: 0.2,
+    candidate_count_max: 1,
+    empirical_p_at_least_observed: 0.05,
+  },
+  null_scope: 'The shuffled null baseline covers the artifact selected team sample.',
+  findings: [
+    {
+      pattern_id: 'pattern-1',
+      label: 'Smoke + Signal',
+      round_support: 18,
+      analyzed_rounds: 24,
+      round_share: 0.75,
+      series_support: 3,
+      dominant_map: 'Synthetic Map',
+      dominant_map_share: 1,
+      dominant_side: 'attacker',
+      dominant_side_share: 0.5,
+      distinct_players: 2,
+      median_span_seconds: 0.7,
+      outcomes: {
+        wins: 12,
+        rounds: 18,
+        rate: 12 / 18,
+        interval_low: 0.43,
+        interval_high: 0.85,
+      },
+      small_sample: false,
+      outcome_separated: false,
+      evidence_summary:
+        'Observed in 18 of 24 rounds across 3 series. Descriptive association only.',
+    },
+    {
+      pattern_id: 'pattern-2',
+      label: 'Flash + Wall',
+      round_support: 12,
+      analyzed_rounds: 24,
+      round_share: 0.5,
+      series_support: 2,
+      dominant_map: 'Synthetic Map',
+      dominant_map_share: 1,
+      dominant_side: 'defender',
+      dominant_side_share: 0.5,
+      distinct_players: 3,
+      median_span_seconds: 1.1,
+      outcomes: {
+        wins: 7,
+        rounds: 12,
+        rate: 7 / 12,
+        interval_low: 0.32,
+        interval_high: 0.81,
+      },
+      small_sample: false,
+      outcome_separated: false,
+      evidence_summary:
+        'Observed in 12 of 24 rounds across 2 series. Descriptive association only.',
+    },
+  ],
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -130,6 +215,7 @@ afterEach(() => {
     meta: null,
     graph: null,
     evidence: null,
+    brief: null,
     selectedTeamId: '',
     selectedPatternId: '',
     mapFilter: '',
@@ -147,6 +233,7 @@ describe('genome explorer journey', () => {
     getGenomeMeta.mockResolvedValue(meta);
     getTeamGraph.mockResolvedValue(graph);
     getPatternEvidence.mockResolvedValue(evidence);
+    getTeamBrief.mockResolvedValue(brief);
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'ok' }) }),
@@ -156,8 +243,13 @@ describe('genome explorer journey', () => {
 
     expect(screen.getByRole('heading', { name: /decode the dna/i })).toBeInTheDocument();
     expect(await screen.findByText('Synthetic Vanguard')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /smoke \+ signal/i })).toBeInTheDocument();
-    expect(screen.getByTestId('genome-scene')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /smoke \+ signal/i, pressed: true }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /intelligence brief/i })).toHaveTextContent(
+      'ARTIFACT-WIDE NULL CHECK',
+    );
+    expect(await screen.findByTestId('genome-scene')).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByTestId('evidence-inspector')).toHaveTextContent('Smoke + Signal'),
     );
@@ -184,6 +276,16 @@ describe('genome explorer journey', () => {
     expect(
       screen.getByRole('region', { name: /cross-match variation comparison/i }),
     ).toHaveTextContent('series-one');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Flash + Wall in genome explorer' }));
+    await waitFor(() =>
+      expect(getPatternEvidence).toHaveBeenLastCalledWith(
+        'team-one',
+        'pattern-2',
+        { map: '', side: '' },
+        expect.any(AbortSignal),
+      ),
+    );
   });
 
   it('shows API unavailability rather than a fabricated healthy state', async () => {

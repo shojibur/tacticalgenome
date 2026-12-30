@@ -89,5 +89,20 @@
   insight.
 - **Measured impact:** No time-saved or productivity metric was measured.
 
+## 2026-12-30 S02–S04 product implementation and synthetic demo
+
+- **Tool used:** Junie assisted with the local genome artifact builder and FastAPI endpoints, the
+  genome-first command-center UI and Intelligence Brief, the one-command synthetic demo, and this
+  methodology/roadmap update. The implementation uses the existing replay and adaptive pattern
+  logic; it does not claim that synthetic examples are real discoveries.
+- **Verification:** Python tests, frontend tests, lint/type checks, formatting, and the production
+  build passed. A headless Chrome check confirmed the synthetic brief, WebGL2 scene, and selecting a
+  brief finding updating the active pattern and evidence view; screenshots were saved outside the
+  repository. This was scripted browser validation, not a hands-on usability or accessibility test.
+- **Data handling:** No GRID feed, supplement, or real-data output was opened or supplied to Junie.
+  Product verification used labelled synthetic fixtures only; real-data feasibility and findings
+  remain owner-run and are not independently verified here.
+- **Measured impact:** No time-saved or productivity metric was measured.
+
 This is a work-in-progress workflow note, not a bonus-prize submission or a claim that the project
 meets the hackathon's evidence-backed scouting criteria.

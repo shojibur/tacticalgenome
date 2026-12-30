@@ -1,15 +1,21 @@
-import type { GenomeGraph, GenomeMeta, GraphNode, PatternEvidence } from '../api/genome';
+import { lazy, Suspense } from 'react';
+import type { GenomeGraph, GenomeMeta, GraphNode, PatternEvidence, TeamBrief } from '../api/genome';
 import type { HealthState } from '../api/health';
+import { BriefPanel } from './BriefPanel';
 import { EvidenceInspector } from './EvidenceInspector';
-import { GenomeScene } from './GenomeScene';
 import { InsightCard } from './InsightCard';
 import { VariationPanel } from './VariationPanel';
+
+const GenomeScene = lazy(() =>
+  import('./GenomeScene').then((module) => ({ default: module.GenomeScene })),
+);
 
 interface CommandCenterProps {
   health: HealthState;
   meta: GenomeMeta | null;
   graph: GenomeGraph | null;
   evidence: PatternEvidence | null;
+  brief: TeamBrief | null;
   selectedTeamId: string;
   selectedPatternId: string;
   mapFilter: string;
@@ -18,6 +24,7 @@ interface CommandCenterProps {
   minRounds: number;
   graphLoading: boolean;
   evidenceLoading: boolean;
+  briefLoading: boolean;
   error: string | null;
   onSelectTeam: (teamId: string) => void;
   onSelectPattern: (patternId: string) => void;
@@ -52,6 +59,7 @@ export function CommandCenter(props: CommandCenterProps) {
     meta,
     graph,
     evidence,
+    brief,
     selectedTeamId,
     selectedPatternId,
     mapFilter,
@@ -60,6 +68,7 @@ export function CommandCenter(props: CommandCenterProps) {
     minRounds,
     graphLoading,
     evidenceLoading,
+    briefLoading,
     error,
     onSelectTeam,
     onSelectPattern,
@@ -220,6 +229,8 @@ export function CommandCenter(props: CommandCenterProps) {
             </div>
           )}
 
+          <BriefPanel brief={brief} loading={briefLoading} onSelectPattern={onSelectPattern} />
+
           <section className="tg-workspace" aria-label="Tactical genome explorer">
             <aside className="tg-pattern-rail">
               <header className="tg-panel-title">
@@ -283,11 +294,13 @@ export function CommandCenter(props: CommandCenterProps) {
               </header>
               <div className="tg-stage-canvas">
                 {graph ? (
-                  <GenomeScene
-                    graph={graph}
-                    selectedId={selectedPatternId}
-                    onSelect={onSelectPattern}
-                  />
+                  <Suspense fallback={<div className="tg-stage-loading">Loading 3D graph…</div>}>
+                    <GenomeScene
+                      graph={graph}
+                      selectedId={selectedPatternId}
+                      onSelect={onSelectPattern}
+                    />
+                  </Suspense>
                 ) : (
                   <div className="tg-stage-loading">Loading local tactical graph…</div>
                 )}
