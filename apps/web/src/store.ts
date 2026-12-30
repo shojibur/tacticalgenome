@@ -53,7 +53,10 @@ export const useGenomeStore = create<GenomeState>((set) => ({
       graph: null,
       evidence: null,
     }),
-  selectPattern: (selectedPatternId) => set({ selectedPatternId, evidence: null }),
+  selectPattern: (selectedPatternId) =>
+    set((state) =>
+      state.selectedPatternId === selectedPatternId ? {} : { selectedPatternId, evidence: null },
+    ),
   setMapFilter: (mapFilter) =>
     set({ mapFilter, selectedPatternId: '', graph: null, evidence: null }),
   setSideFilter: (sideFilter) =>

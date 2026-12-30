@@ -22,6 +22,8 @@ export interface GraphNode {
   series_support: number;
   occurrence_count: number;
   groups: string[][];
+  round_share?: number | null;
+  win_rate?: number | null;
 }
 
 export interface GraphEdge {
@@ -91,6 +93,42 @@ export interface PatternEvidence {
   occurrences: Occurrence[];
   filtered_round_support: number;
   filtered_series_support: number;
+  context: EvidenceContext | null;
+  variations: VariationSlice[];
+}
+
+export interface RateEstimate {
+  wins: number;
+  rounds: number;
+  rate: number | null;
+  interval_low: number | null;
+  interval_high: number | null;
+}
+
+export interface EvidenceContext {
+  analyzed_rounds: number;
+  pattern_rounds: number;
+  pattern_share: number | null;
+  pattern_outcomes: RateEstimate;
+  team_baseline: RateEstimate;
+}
+
+export interface AbilityTiming {
+  ability: string;
+  median_offset_seconds: number;
+  min_offset_seconds: number;
+  max_offset_seconds: number;
+}
+
+export interface VariationSlice {
+  series_id: string;
+  series_label: string;
+  map: string;
+  side: string;
+  round_support: number;
+  occurrence_count: number;
+  median_span_seconds: number;
+  timing: AbilityTiming[];
 }
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {

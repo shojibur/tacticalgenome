@@ -44,8 +44,8 @@ def test_synthetic_builder_finds_same_team_pattern_with_position_evidence(
     occurrence = pattern["occurrences"][0]
 
     assert payload["source"] == "synthetic"
-    assert pattern["round_support"] == 18
-    assert pattern["series_support"] == 3
+    assert pattern["round_support"] == 16
+    assert pattern["series_support"] == 4
     assert [event["ability"] for event in occurrence["events"]] == [
         "synthetic-smoke",
         "synthetic-signal",
@@ -54,6 +54,16 @@ def test_synthetic_builder_finds_same_team_pattern_with_position_evidence(
     assert all(event["position_quality"] == "ok" for event in occurrence["events"])
     assert all(event["player_id"] != "synthetic-b1" for event in occurrence["events"])
     assert occurrence["outcome"] == "win"
+    assert len(team["rounds"]) == 24
+    assert {round_record["map"] for round_record in team["rounds"]} == {
+        "Synthetic Haven",
+        "Synthetic Split",
+    }
+    assert {round_record["side"] for round_record in team["rounds"]} == {
+        "attacker",
+        "defender",
+    }
+    assert {round_record["outcome"] for round_record in team["rounds"]} == {"win", "loss"}
 
 
 def test_builder_reuses_external_partial_order_configuration(tmp_path: Path) -> None:
@@ -126,27 +136,37 @@ def test_api_serves_filtered_graph_and_evidence(
 
     graph = client.get(
         f"/api/genome/teams/{team['id']}/graph",
-        params={"map": "Synthetic Map", "side": "attacker", "min_rounds": 3},
+        params={"map": "Synthetic Split", "side": "attacker", "min_rounds": 3},
     )
     assert graph.status_code == 200
     pattern_node = next(node for node in graph.json()["nodes"] if node["type"] == "pattern")
-    assert pattern_node["round_support"] == 18
+    assert pattern_node["round_support"] == 4
+    assert pattern_node["round_share"] == pytest.approx(4 / 6)
     assert any(edge["type"] == "pattern_ability" for edge in graph.json()["edges"])
     ability_node = next(
         node for node in graph.json()["nodes"] if node["label"] == "synthetic-signal"
     )
-    assert ability_node["occurrence_count"] == 18
+    assert ability_node["occurrence_count"] == 4
 
     evidence = client.get(
         f"/api/genome/teams/{team['id']}/patterns/{pattern_node['id']}",
-        params={"map": "Synthetic Map", "side": "attacker"},
+        params={"map": "Synthetic Split", "side": "attacker"},
     )
     assert evidence.status_code == 200
-    assert evidence.json()["filtered_round_support"] == 18
+    assert evidence.json()["filtered_round_support"] == 4
+    assert evidence.json()["context"]["analyzed_rounds"] == 6
+    assert evidence.json()["context"]["pattern_rounds"] == 4
+    assert evidence.json()["context"]["pattern_outcomes"]["rounds"] == 4
+    assert evidence.json()["context"]["team_baseline"]["wins"] == 4
+    assert len(evidence.json()["variations"]) == 2
+    assert {item["map"] for item in evidence.json()["variations"]} == {"Synthetic Split"}
     assert evidence.json()["occurrences"][0]["events"][0]["position"]["x"] > 0
 
     opposite_side = client.get(f"/api/genome/teams/{team['id']}/graph", params={"side": "defender"})
-    assert not any(node["type"] == "pattern" for node in opposite_side.json()["nodes"])
+    opposite_pattern = next(
+        node for node in opposite_side.json()["nodes"] if node["type"] == "pattern"
+    )
+    assert opposite_pattern["round_support"] == 8
     assert client.get("/api/genome/teams/missing-team/graph").status_code == 404
 
 

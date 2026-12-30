@@ -60,6 +60,15 @@ class Pattern(BaseModel):
     occurrences: list[Occurrence]
 
 
+class RoundContext(BaseModel):
+    series_id: str
+    series_label: str
+    round_number: int
+    map: str
+    side: str
+    outcome: Literal["win", "loss", "unknown"]
+
+
 class NullBaseline(BaseModel):
     method: str
     runs: int
@@ -72,6 +81,7 @@ class GenomeTeam(BaseModel):
     id: str
     name: str
     maps: list[str]
+    rounds: list[RoundContext] = Field(default_factory=list)
     patterns: list[Pattern]
     null_baseline: NullBaseline
 
@@ -107,6 +117,8 @@ class GraphNode(BaseModel):
     series_support: int = 0
     occurrence_count: int = 0
     groups: list[list[str]] = Field(default_factory=list)
+    round_share: float | None = None
+    win_rate: float | None = None
 
 
 class GraphEdge(BaseModel):
@@ -124,6 +136,40 @@ class GenomeGraph(BaseModel):
     null_baseline: NullBaseline
 
 
+class RateEstimate(BaseModel):
+    wins: int
+    rounds: int
+    rate: float | None
+    interval_low: float | None
+    interval_high: float | None
+
+
+class EvidenceContext(BaseModel):
+    analyzed_rounds: int
+    pattern_rounds: int
+    pattern_share: float | None
+    pattern_outcomes: RateEstimate
+    team_baseline: RateEstimate
+
+
+class AbilityTiming(BaseModel):
+    ability: str
+    median_offset_seconds: float
+    min_offset_seconds: float
+    max_offset_seconds: float
+
+
+class VariationSlice(BaseModel):
+    series_id: str
+    series_label: str
+    map: str
+    side: str
+    round_support: int
+    occurrence_count: int
+    median_span_seconds: float
+    timing: list[AbilityTiming]
+
+
 class PatternEvidence(BaseModel):
     source: Literal["grid", "synthetic"]
     team_id: str
@@ -131,6 +177,8 @@ class PatternEvidence(BaseModel):
     occurrences: list[Occurrence]
     filtered_round_support: int
     filtered_series_support: int
+    context: EvidenceContext | None = None
+    variations: list[VariationSlice] = Field(default_factory=list)
 
 
 def artifact_path() -> Path:
@@ -182,12 +230,85 @@ def _filter_occurrences(
     return selected
 
 
+def _filter_rounds(
+    rounds: list[RoundContext], map_name: str | None, side: str | None
+) -> list[RoundContext]:
+    selected = rounds
+    if map_name:
+        selected = [item for item in selected if item.map.casefold() == map_name.casefold()]
+    if side:
+        selected = [item for item in selected if item.side.casefold() == side.casefold()]
+    return selected
+
+
 def _round_support(occurrences: list[Occurrence]) -> int:
     return len({(item.series_id, item.round_number) for item in occurrences})
 
 
 def _series_support(occurrences: list[Occurrence]) -> int:
     return len({item.series_id for item in occurrences})
+
+
+def _rate_estimate(outcomes: list[str]) -> RateEstimate:
+    observed = [outcome for outcome in outcomes if outcome in ("win", "loss")]
+    wins = observed.count("win")
+    rounds = len(observed)
+    if not rounds:
+        return RateEstimate(wins=0, rounds=0, rate=None, interval_low=None, interval_high=None)
+    rate = wins / rounds
+    z = 1.96
+    denominator = 1 + z * z / rounds
+    center = (rate + z * z / (2 * rounds)) / denominator
+    margin = z * ((rate * (1 - rate) / rounds + z * z / (4 * rounds * rounds)) ** 0.5) / denominator
+    return RateEstimate(
+        wins=wins,
+        rounds=rounds,
+        rate=rate,
+        interval_low=max(0.0, center - margin),
+        interval_high=min(1.0, center + margin),
+    )
+
+
+def _variation_slices(occurrences: list[Occurrence]) -> list[VariationSlice]:
+    grouped: defaultdict[tuple[str, str, str, str], list[Occurrence]] = defaultdict(list)
+    for occurrence in occurrences:
+        grouped[
+            (
+                occurrence.series_id,
+                occurrence.series_label,
+                occurrence.map,
+                occurrence.side,
+            )
+        ].append(occurrence)
+
+    result: list[VariationSlice] = []
+    for (series_id, series_label, map_name, side), items in sorted(grouped.items()):
+        offsets: defaultdict[str, list[float]] = defaultdict(list)
+        for item in items:
+            start = min((event.offset_seconds for event in item.events), default=0.0)
+            for event in item.events:
+                offsets[event.ability].append(max(0.0, event.offset_seconds - start))
+        result.append(
+            VariationSlice(
+                series_id=series_id,
+                series_label=series_label,
+                map=map_name,
+                side=side,
+                round_support=_round_support(items),
+                occurrence_count=len(items),
+                median_span_seconds=statistics.median(item.span_seconds for item in items),
+                timing=[
+                    AbilityTiming(
+                        ability=ability,
+                        median_offset_seconds=statistics.median(values),
+                        min_offset_seconds=min(values),
+                        max_offset_seconds=max(values),
+                    )
+                    for ability, values in sorted(offsets.items())
+                ],
+            )
+        )
+    return result
 
 
 def _is_group_subsequence(smaller: list[list[str]], larger: list[list[str]]) -> bool:
@@ -243,6 +364,8 @@ def team_graph(
     for pattern, occurrences in patterns:
         support = _round_support(occurrences)
         series_count = _series_support(occurrences)
+        team_rounds = _filter_rounds(team.rounds, map_name, side)
+        wins = sum(item.outcome == "win" for item in occurrences)
         nodes.append(
             GraphNode(
                 id=pattern.id,
@@ -252,6 +375,8 @@ def team_graph(
                 series_support=series_count,
                 occurrence_count=len(occurrences),
                 groups=pattern.groups,
+                round_share=support / len(team_rounds) if team_rounds else None,
+                win_rate=wins / len(occurrences) if occurrences else None,
             )
         )
         abilities = {token for group in pattern.groups for token in group}
@@ -338,6 +463,11 @@ def pattern_evidence(
             status_code=404, detail="Pattern not found in the local genome artifact."
         )
     occurrences = _filter_occurrences(pattern.occurrences, map_name, side)
+    rounds = _filter_rounds(team.rounds, map_name, side)
+    pattern_outcomes = _rate_estimate([item.outcome for item in occurrences])
+    team_baseline = _rate_estimate([item.outcome for item in rounds])
+    analyzed_rounds = len(rounds)
+    pattern_rounds = _round_support(occurrences)
     filtered_pattern = pattern.model_copy(
         update={
             "occurrences": occurrences,
@@ -356,4 +486,12 @@ def pattern_evidence(
         occurrences=occurrences,
         filtered_round_support=_round_support(occurrences),
         filtered_series_support=_series_support(occurrences),
+        context=EvidenceContext(
+            analyzed_rounds=analyzed_rounds,
+            pattern_rounds=pattern_rounds,
+            pattern_share=pattern_rounds / analyzed_rounds if analyzed_rounds else None,
+            pattern_outcomes=pattern_outcomes,
+            team_baseline=team_baseline,
+        ),
+        variations=_variation_slices(occurrences),
     )

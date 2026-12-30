@@ -28,6 +28,7 @@ from scripts.s01_genome_adaptive import (
 )
 from scripts.s01_genome_probe import StreamEvent, TeamRoundStream, build_streams, circular_shift
 from scripts.s01_grid_replay import (
+    ROUND_ELIGIBLE,
     EligibleCast,
     FeedReplay,
     as_object,
@@ -54,6 +55,7 @@ _METHOD = "partial_order"
 class TeamBuild:
     name: str
     maps: set[str] = field(default_factory=set)
+    rounds: list[dict[str, object]] = field(default_factory=list)
 
 
 @dataclass
@@ -440,6 +442,29 @@ def build_genome(
             if series_id not in selected_maps[team_id]:
                 continue
             allowed_maps = selected_maps[team_id][series_id]
+            for round_index, round_record in enumerate(replay.rounds):
+                if report.round_statuses[round_index] != ROUND_ELIGIBLE:
+                    continue
+                map_name = round_map(round_record, replay, metadata) or "Unknown map"
+                side = round_record.sides.get(team_id)
+                if map_name not in allowed_maps or side is None:
+                    continue
+                team_groups[team_id].rounds.append(
+                    {
+                        "series_id": series_id,
+                        "series_label": series_labels.get(series_id, "Unlabelled series"),
+                        "round_number": round_record.ordinal,
+                        "map": map_name,
+                        "side": side,
+                        "outcome": (
+                            "win"
+                            if round_record.winner_team_id == team_id
+                            else "loss"
+                            if round_record.winner_team_id is not None
+                            else "unknown"
+                        ),
+                    }
+                )
             for base_stream in base_streams:
                 if base_stream.team_key != team_id:
                     continue
@@ -575,6 +600,13 @@ def build_genome(
                 "id": team_id,
                 "name": team_data.name,
                 "maps": sorted(team_data.maps),
+                "rounds": sorted(
+                    team_data.rounds,
+                    key=lambda item: (
+                        cast(str, item["series_id"]),
+                        cast(int, item["round_number"]),
+                    ),
+                ),
                 "patterns": patterns_payload,
                 "null_baseline": team_null,
             }

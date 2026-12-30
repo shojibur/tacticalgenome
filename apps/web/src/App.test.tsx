@@ -82,6 +82,44 @@ const evidence = {
   occurrences: [],
   filtered_round_support: 18,
   filtered_series_support: 3,
+  context: {
+    analyzed_rounds: 24,
+    pattern_rounds: 18,
+    pattern_share: 0.75,
+    pattern_outcomes: {
+      wins: 12,
+      rounds: 18,
+      rate: 12 / 18,
+      interval_low: 0.43,
+      interval_high: 0.85,
+    },
+    team_baseline: {
+      wins: 18,
+      rounds: 24,
+      rate: 0.75,
+      interval_low: 0.55,
+      interval_high: 0.88,
+    },
+  },
+  variations: [
+    {
+      series_id: 'series-one',
+      series_label: 'Synthetic Invitational',
+      map: 'Synthetic Map',
+      side: 'attacker',
+      round_support: 6,
+      occurrence_count: 6,
+      median_span_seconds: 0.7,
+      timing: [
+        {
+          ability: 'Smoke',
+          median_offset_seconds: 0,
+          min_offset_seconds: 0,
+          max_offset_seconds: 0,
+        },
+      ],
+    },
+  ],
 } as PatternEvidence;
 
 afterEach(() => {
@@ -135,6 +173,17 @@ describe('genome explorer journey', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent('API online');
     expect(screen.getByText('SYNTHETIC DATA')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: /evidence-backed insight/i })).toHaveTextContent(
+        '18 / 24',
+      ),
+    );
+    expect(
+      screen.getByRole('region', { name: /cross-match variation comparison/i }),
+    ).toHaveTextContent('Synthetic Invitational');
+    expect(
+      screen.getByRole('region', { name: /cross-match variation comparison/i }),
+    ).toHaveTextContent('series-one');
   });
 
   it('shows API unavailability rather than a fabricated healthy state', async () => {
