@@ -19,6 +19,11 @@ export function Genome2D({ nodes, edges, selectedId, onSelect }: Genome2DProps) 
     const angle = (index / Math.max(abilities.length, 1)) * Math.PI * 2;
     positions.set(node.id, { x: 250 + Math.cos(angle) * 65, y: 145 + Math.sin(angle) * 45 });
   });
+  const relatedToSelected = new Set([selectedId]);
+  for (const edge of edges) {
+    if (edge.source === selectedId) relatedToSelected.add(edge.target);
+    if (edge.target === selectedId) relatedToSelected.add(edge.source);
+  }
 
   return (
     <div className="fallback-workspace" aria-label="Two-dimensional tactical genome graph">
@@ -46,9 +51,11 @@ export function Genome2D({ nodes, edges, selectedId, onSelect }: Genome2DProps) 
               className={node.type === 'pattern' ? 'fallback-pattern' : 'fallback-ability'}
             >
               <circle cx={point.x} cy={point.y} r={node.type === 'pattern' ? 8 : 5} />
-              <text x={point.x} y={point.y - 12} textAnchor="middle">
-                {node.label.length > 19 ? `${node.label.slice(0, 17)}…` : node.label}
-              </text>
+              {relatedToSelected.has(node.id) && (
+                <text x={point.x} y={point.y - 12} textAnchor="middle">
+                  {node.label.length > 19 ? `${node.label.slice(0, 17)}…` : node.label}
+                </text>
+              )}
             </g>
           ) : null;
         })}

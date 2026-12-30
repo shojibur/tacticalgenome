@@ -82,6 +82,19 @@ for product demonstration only and are not real GRID analysis or scouting eviden
 npm run demo
 ```
 
+### Host the synthetic demo on Fly.io
+
+The container build excludes local datasets and creates only the clearly labelled synthetic demo
+artifact. Hosting is not configured or deployed by this repository. Before publishing, obtain owner
+approval and review the data/hosting permissions. If the configured name is taken, change both
+`app` in `fly.toml` and the matching `fly apps create` argument. With the Fly CLI installed and
+authenticated, create the app and deploy it:
+
+```bash
+fly apps create tacticalgenome-shojibur
+fly deploy --config fly.toml
+```
+
 ## Checks
 
 ```bash

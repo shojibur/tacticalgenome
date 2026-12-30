@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getGenomeMeta, getPatternEvidence, getTeamBrief, getTeamGraph } from './api/genome';
 import { checkApiHealth, type HealthState } from './api/health';
-import { CommandCenter } from './components/CommandCenter';
+import { CoachCommandCenter as CommandCenter } from './components/CoachCommandCenter';
 import { useGenomeStore } from './store';
 
 function App() {

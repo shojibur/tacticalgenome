@@ -142,6 +142,10 @@ def test_api_serves_filtered_graph_and_evidence(
     pattern_node = next(node for node in graph.json()["nodes"] if node["type"] == "pattern")
     assert pattern_node["round_support"] == 4
     assert pattern_node["round_share"] == pytest.approx(4 / 6)
+    assert pattern_node["players"] == ["A1", "A2"]
+    assert pattern_node["agents"] == ["Synthetic Agent"]
+    assert pattern_node["median_start_seconds"] is not None
+    assert pattern_node["median_span_seconds"] == pytest.approx(0.7)
     assert any(edge["type"] == "pattern_ability" for edge in graph.json()["edges"])
     ability_node = next(
         node for node in graph.json()["nodes"] if node["label"] == "synthetic-signal"
@@ -192,6 +196,26 @@ def test_api_serves_filtered_graph_and_evidence(
     assert opposite_pattern["round_support"] == 8
     assert client.get("/api/genome/teams/missing-team/graph").status_code == 404
     assert client.get("/api/genome/teams/missing-team/brief").status_code == 404
+
+
+def test_demo_profile_has_readable_fictional_patterns_for_both_teams(tmp_path: Path) -> None:
+    pytest.importorskip("zstandard")
+    data_root = create_synthetic_grid(tmp_path / "demo-grid", profile="demo")
+    output = tmp_path / "external-results" / "demo-genome.json"
+
+    result = build_genome(data_root, output_path=output, null_runs=0)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+
+    assert result["source"] == "synthetic"
+    assert "profile=demo" in (data_root / "SYNTHETIC").read_text(encoding="utf-8")
+    assert len(payload["teams"]) == 2
+    for team in payload["teams"]:
+        assert len(team["patterns"]) >= 5
+        assert all(
+            len({event["player_id"] for event in pattern["occurrences"][0]["events"]}) >= 2
+            for pattern in team["patterns"]
+        )
+        assert all("synthetic" not in pattern["label"].casefold() for pattern in team["patterns"])
 
 
 def test_api_reports_missing_local_artifact_without_fabricating_data(

@@ -119,6 +119,10 @@ class GraphNode(BaseModel):
     groups: list[list[str]] = Field(default_factory=list)
     round_share: float | None = None
     win_rate: float | None = None
+    players: list[str] = Field(default_factory=list)
+    agents: list[str] = Field(default_factory=list)
+    median_start_seconds: float | None = None
+    median_span_seconds: float | None = None
 
 
 class GraphEdge(BaseModel):
@@ -470,6 +474,24 @@ def team_graph(
                 groups=pattern.groups,
                 round_share=support / len(team_rounds) if team_rounds else None,
                 win_rate=wins / len(occurrences) if occurrences else None,
+                players=sorted(
+                    {event.player_name for occurrence in occurrences for event in occurrence.events}
+                ),
+                agents=sorted(
+                    {event.agent for occurrence in occurrences for event in occurrence.events}
+                ),
+                median_start_seconds=statistics.median(
+                    min(event.offset_seconds for event in occurrence.events)
+                    for occurrence in occurrences
+                    if occurrence.events
+                )
+                if any(occurrence.events for occurrence in occurrences)
+                else None,
+                median_span_seconds=statistics.median(
+                    occurrence.span_seconds for occurrence in occurrences
+                )
+                if occurrences
+                else None,
             )
         )
         abilities = {token for group in pattern.groups for token in group}

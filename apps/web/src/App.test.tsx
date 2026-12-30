@@ -21,11 +21,6 @@ vi.mock('./components/GenomeScene', () => ({
     </div>
   ),
 }));
-vi.mock('./components/EvidenceInspector', () => ({
-  EvidenceInspector: ({ evidence }: { evidence: PatternEvidence | null }) => (
-    <div data-testid="evidence-inspector">{evidence?.pattern.label ?? 'No evidence selected'}</div>
-  ),
-}));
 
 const meta: GenomeMeta = {
   source: 'synthetic',
@@ -50,6 +45,9 @@ const graph: GenomeGraph = {
       series_support: 3,
       occurrence_count: 18,
       groups: [['Smoke', 'Signal']],
+      players: ['Aster 1', 'Aster 2'],
+      median_start_seconds: 31.2,
+      median_span_seconds: 0.7,
     },
     {
       id: 'ability:Smoke',
@@ -83,13 +81,50 @@ const graph: GenomeGraph = {
 const evidence = {
   source: 'synthetic',
   team_id: 'team-one',
+  occurrences: [
+    {
+      id: 'occurrence-one',
+      series_id: 'series-one',
+      series_label: 'Synthetic Invitational',
+      map: 'Synthetic Map',
+      side: 'attacker',
+      round_number: 7,
+      outcome: 'win',
+      span_seconds: 0.7,
+      events: [
+        {
+          event_id: 'event-smoke',
+          ability: 'Smoke',
+          slot: 'UTILITY',
+          player_id: 'player-one',
+          player_name: 'Aster 1',
+          agent: 'Controller (synthetic)',
+          offset_seconds: 31.2,
+          position: null,
+          position_quality: null,
+          series_label: 'Synthetic Invitational',
+        },
+        {
+          event_id: 'event-signal',
+          ability: 'Signal',
+          slot: 'UTILITY',
+          player_id: 'player-two',
+          player_name: 'Aster 2',
+          agent: 'Initiator (synthetic)',
+          offset_seconds: 31.9,
+          position: null,
+          position_quality: null,
+          series_label: 'Synthetic Invitational',
+        },
+      ],
+    },
+  ],
   pattern: {
     ...graph.nodes[0],
     type: 'pattern',
     median_span_seconds: 0.7,
     occurrences: [],
   } as Pattern,
-  occurrences: [],
   filtered_round_support: 18,
   filtered_series_support: 3,
   context: {
@@ -241,18 +276,18 @@ describe('genome explorer journey', () => {
 
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: /decode the dna/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /recurring plays/i })).toBeInTheDocument();
     expect(await screen.findByText('Synthetic Vanguard')).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: /smoke \+ signal/i, pressed: true }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole('region', { name: /intelligence brief/i })).toHaveTextContent(
-      'ARTIFACT-WIDE NULL CHECK',
-    );
+    expect(
+      await screen.findByRole('complementary', { name: /selected play scouting card/i }),
+    ).toHaveTextContent('How sure are we?');
     expect(await screen.findByTestId('genome-scene')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByTestId('evidence-inspector')).toHaveTextContent('Smoke + Signal'),
-    );
+    expect(
+      screen.getByRole('region', { name: /pattern evidence and variation/i }),
+    ).toHaveTextContent('Synthetic Invitational');
 
     fireEvent.click(screen.getByRole('button', { name: 'Select 3D pattern node' }));
     await waitFor(() =>
@@ -263,21 +298,13 @@ describe('genome explorer journey', () => {
         expect.any(AbortSignal),
       ),
     );
-    expect(screen.getByRole('status')).toHaveTextContent('API online');
-    expect(screen.getByText('SYNTHETIC DATA')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByRole('region', { name: /evidence-backed insight/i })).toHaveTextContent(
-        '18 / 24',
-      ),
-    );
+    expect(screen.getByRole('status')).toHaveTextContent('Local data ready');
+    expect(screen.getByText('SYNTHETIC SCENARIO')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /match variation/i }));
     expect(
-      screen.getByRole('region', { name: /cross-match variation comparison/i }),
+      screen.getByRole('region', { name: /pattern evidence and variation/i }),
     ).toHaveTextContent('Synthetic Invitational');
-    expect(
-      screen.getByRole('region', { name: /cross-match variation comparison/i }),
-    ).toHaveTextContent('series-one');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open Flash + Wall in genome explorer' }));
+    fireEvent.click(screen.getByRole('button', { name: /flash \+ wall/i }));
     await waitFor(() =>
       expect(getPatternEvidence).toHaveBeenLastCalledWith(
         'team-one',

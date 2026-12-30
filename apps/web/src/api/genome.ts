@@ -24,6 +24,10 @@ export interface GraphNode {
   groups: string[][];
   round_share?: number | null;
   win_rate?: number | null;
+  players?: string[];
+  agents?: string[];
+  median_start_seconds?: number | null;
+  median_span_seconds?: number | null;
 }
 
 export interface GraphEdge {
