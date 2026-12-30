@@ -1,0 +1,134 @@
+export type GenomeSource = 'grid' | 'synthetic';
+
+export interface TeamSummary {
+  id: string;
+  name: string;
+  maps: string[];
+}
+
+export interface GenomeMeta {
+  source: GenomeSource;
+  generated_at: string;
+  parameters: Record<string, string | number>;
+  interpretation_notice: string;
+  teams: TeamSummary[];
+}
+
+export interface GraphNode {
+  id: string;
+  type: 'pattern' | 'ability';
+  label: string;
+  round_support: number;
+  series_support: number;
+  occurrence_count: number;
+  groups: string[][];
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  type: 'pattern_ability' | 'co_occurs' | 'extends';
+  weight: number;
+}
+
+export interface NullBaseline {
+  method: string;
+  runs: number;
+  candidate_count_mean: number | null;
+  candidate_count_max: number | null;
+  empirical_p_at_least_observed: number | null;
+}
+
+export interface GenomeGraph {
+  source: GenomeSource;
+  team_id: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  null_baseline: NullBaseline;
+}
+
+export interface Position {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface EvidenceEvent {
+  event_id: string;
+  ability: string;
+  slot: string;
+  player_id: string;
+  player_name: string;
+  agent: string;
+  offset_seconds: number;
+  position: Position | null;
+  position_quality: string | null;
+  series_label: string;
+}
+
+export interface Occurrence {
+  id: string;
+  series_id: string;
+  series_label: string;
+  map: string;
+  side: string;
+  round_number: number;
+  outcome: 'win' | 'loss' | 'unknown';
+  span_seconds: number;
+  events: EvidenceEvent[];
+}
+
+export interface Pattern extends GraphNode {
+  type: 'pattern';
+  median_span_seconds: number;
+  occurrences: Occurrence[];
+}
+
+export interface PatternEvidence {
+  source: GenomeSource;
+  team_id: string;
+  pattern: Pattern;
+  occurrences: Occurrence[];
+  filtered_round_support: number;
+  filtered_series_support: number;
+}
+
+async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`Local genome request failed (${response.status}).`);
+  }
+  return (await response.json()) as T;
+}
+
+export function getGenomeMeta(signal?: AbortSignal): Promise<GenomeMeta> {
+  return getJson('/api/genome/meta', signal);
+}
+
+export function getTeamGraph(
+  teamId: string,
+  filters: { map: string; side: string; query: string; minRounds: number },
+  signal?: AbortSignal,
+): Promise<GenomeGraph> {
+  const params = new URLSearchParams();
+  if (filters.map) params.set('map', filters.map);
+  if (filters.side) params.set('side', filters.side);
+  if (filters.query) params.set('q', filters.query);
+  params.set('min_rounds', String(filters.minRounds));
+  return getJson(`/api/genome/teams/${encodeURIComponent(teamId)}/graph?${params}`, signal);
+}
+
+export function getPatternEvidence(
+  teamId: string,
+  patternId: string,
+  filters: { map: string; side: string },
+  signal?: AbortSignal,
+): Promise<PatternEvidence> {
+  const params = new URLSearchParams();
+  if (filters.map) params.set('map', filters.map);
+  if (filters.side) params.set('side', filters.side);
+  return getJson(
+    `/api/genome/teams/${encodeURIComponent(teamId)}/patterns/${encodeURIComponent(patternId)}?${params}`,
+    signal,
+  );
+}

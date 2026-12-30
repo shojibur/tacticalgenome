@@ -2,27 +2,25 @@
 
 **Decode the DNA of team strategy.**
 
-TacticalGenome is an early-stage, evidence-first tactical scouting project for professional
-VALORANT. The long-term goal is to help coaches explore recurring, coordinated team patterns and
-the evidence behind them. This repository contains the S00 foundation and S01 public-source research
-artifacts, including a synthetic-tested owner-run audit helper. **It does not contain GRID data,
-local match analysis, tactical discoveries, or predictions.**
+TacticalGenome is a local-first, evidence-linked tactical scouting workspace for professional
+VALORANT. Its genome-first product explores recurring multi-player ability sequences, their
+cross-match support, and the historical events behind them. Restricted GRID inputs and generated
+artifacts stay outside this repository; no tactical discovery is committed here.
 
 ## Current status
 
-- Milestone: **S01 — GRID authorization and feasibility**. S00's technical foundation passed owner
-  review; the public-source audit is documented, while owner authorization and local sample audit
-  remain unverified. Human review is required before S02.
-- GRID data: no local feed, metadata table, or ability supplement was opened or processed; no GRID
-  files are included in this repository. Public starter documentation and license were reviewed on
-  2026-12-29; local authorization and sample quality remain unverified.
-- Tactical analysis: not implemented.
+- Milestone: **S02 — working product implementation**. The owner approved proceeding after reporting
+  a promising S01C held-out partial-order signal.
+- GRID data: no real feed, metadata table, or supplement was opened or processed by Junie in this
+  session. The owner-run builder is ready; real local product results still need to be generated and
+  reviewed outside the AI session.
+- Tactical analysis: a local partial-order pattern pipeline and evidence API are implemented. No real
+  tactical finding or coaching insight is claimed in this repository.
 - Hackathon product direction (project design choice): genome-first discovery of recurring
   multi-player tactical sequences, evidence-linked pattern graphs, 3D exploration with a readable 2D
-  path, and cross-match variation comparison. Utility and Operator views are supporting context only.
-  The local feasibility decision and any later implementation remain subject to S01 evidence and
-  human review.
-- Source repository: public on GitHub; deployment or public demo: not configured.
+  fallback, and cross-match variation comparison. Utility and Operator views are supporting context
+  only; this project direction is a design choice, not an official hackathon requirement.
+- Source repository: public on GitHub; web demo runs locally and is not deployed.
 - MIT license: **draft only, not an effective grant**, pending explicit project owner approval of the
   copyright holder and terms; see [`LICENSE`](LICENSE).
 - Hackathon policy review and open questions: [`docs/compliance/HACKATHON_RULES.md`](docs/compliance/HACKATHON_RULES.md).
@@ -39,13 +37,28 @@ The checked-in lockfiles are the source of exact dependency versions.
 
 ```bash
 npm ci
-uv sync --frozen --group dev
+uv sync --frozen --extra analytics --group dev
 ```
 
-Start the API in one terminal:
+### Build actual local results (owner-run)
+
+Only run this outside the AI session after confirming current GRID authorization and keeping the data
+outside the repository. The command selects comparable team/map series, reuses the latest external
+S01C partial-order configuration when present, and writes a mode-restricted artifact to
+`../tacticalgenome-local/genome/genome.json` by default.
 
 ```bash
-uv run --frozen uvicorn app.main:app --app-dir apps/api --reload --host 127.0.0.1 --port 8000
+STL_DATA_DIR=../stl-hackathon-2026-grid-starter \
+  uv run --frozen --extra analytics python -m scripts.genome_build --confirm-authorized
+```
+
+### Start the product
+
+Start the API in one terminal, pointing it at the private artifact:
+
+```bash
+TG_GENOME_PATH=../tacticalgenome-local/genome/genome.json \
+  uv run --frozen uvicorn app.main:app --app-dir apps/api --reload --host 127.0.0.1 --port 8000
 ```
 
 Start the web app in another terminal:
@@ -54,11 +67,25 @@ Start the web app in another terminal:
 npm run dev:web
 ```
 
-Open the local URL printed by Vite (by default `http://127.0.0.1:5173`). The browser requests
-`/api/health` through Vite's same-origin development proxy. The API endpoint is
-`http://127.0.0.1:8000/api/health`. Only the geometric scene is synthetic; it represents no
-players, events, map locations, or tactical findings. Drag to orbit and scroll to zoom; a readable
-static fallback is shown if the browser cannot initialize WebGL.
+Open the local URL printed by Vite (by default `http://127.0.0.1:5173`). The web app reaches the API
+through Vite's same-origin `/api` proxy. The explorer supports team/map/side filters, pattern search,
+interactive 3D orbit/zoom/pan, reset/fullscreen, a 2D fallback, and a supporting event timeline.
+Interpolated caster positions are labelled as samples, not ability landing positions or movement.
+
+### Synthetic UI smoke data
+
+For UI-only development, create clearly marked fictional data outside the repository and point the
+API to its generated artifact. This is not a tactical finding and must not be presented as real GRID
+analysis.
+
+```bash
+uv run --frozen --extra analytics python -m scripts.genome_synthetic
+uv run --frozen --extra analytics python -m scripts.genome_build \
+  --data-dir ../tacticalgenome-local/synthetic-grid \
+  --out ../tacticalgenome-local/genome/synthetic.json --null-runs 0
+TG_GENOME_PATH=../tacticalgenome-local/genome/synthetic.json \
+  uv run --frozen uvicorn app.main:app --app-dir apps/api --reload --host 127.0.0.1 --port 8000
+```
 
 ## Checks
 
